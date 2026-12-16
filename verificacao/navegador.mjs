@@ -117,6 +117,44 @@ const navegador = await chromium.launch();
   await page.close();
 }
 
+// (d) página de ajustes
+{
+  const ctx = await navegador.newContext({ viewport: { width: 1100, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const page = await ctx.newPage();
+  const erros = [];
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await page.goto(`${BASE}/ajustes.html`);
+  await page.fill('#chave', CHAVE);
+  await page.fill('#velocidade', '5');
+  await page.fill('#zoeira', '2');
+  await page.fill('#proibidas', 'palavrão\na,b\n\n  x&y  ');
+  await page.fill('#assuntos', 'política');
+  await page.uncheck('#chatReal');
+  conferir(!(await page.innerText('body')).includes(CHAVE), 'ajustes: chave mascarada na tela');
+  await page.click('#copiar');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const lido = await page.evaluate(async (l) => {
+    const { lerAjustes } = await import('./js/ajustes.js');
+    return lerAjustes(new URL(l).hash);
+  }, link);
+  conferir(JSON.stringify(lido) === JSON.stringify({ chave: CHAVE, velocidade: 5, zoeira: 2,
+    proibidas: ['palavrão', 'a,b', 'x&y'], assuntos: ['política'], chatReal: false }), 'ajustes: link copiado guarda tudo');
+  conferir(new URL(link).pathname.endsWith('/index.html'), 'ajustes: link aponta para o widget');
+  const quadro = page.frameLocator('#previa');
+  await quadro.locator('#lista li').first().waitFor({ timeout: 15000 });
+  conferir(!(await page.getAttribute('#previa', 'src')).includes(CHAVE), 'ajustes: prévia não recebe a chave');
+  conferir((await quadro.locator('#selo').textContent()).trim() === 'chat IA', 'ajustes: prévia mostra o chat');
+  // reabrir com o link antigo para editar
+  const outra = await ctx.newPage();
+  await outra.goto(`${BASE}/ajustes.html${new URL(link).hash}`);
+  conferir(await outra.inputValue('#proibidas') === 'palavrão\na,b\nx&y', 'ajustes: reabre com os valores do link');
+  conferir(await outra.inputValue('#chave') === CHAVE, 'ajustes: reabre com a chave no campo');
+  conferir(!outra.url().includes(CHAVE), 'ajustes: chave sai da barra de endereço');
+  conferir(erros.length === 0, `ajustes: sem erros ${erros.join(' | ')}`);
+  await page.screenshot({ path: 'verificacao/ajustes.png' });
+  await ctx.close();
+}
+
 await navegador.close();
 if (falhas.length) { console.log(`\n${falhas.length} falha(s)`); process.exit(1); }
 console.log('\ntudo certo');
