@@ -62,3 +62,37 @@ test('ignora entradas inválidas', () => {
   t.receber('3', 'c');
   assert.equal(t.tomarNovo(), '');
 });
+
+// Achados da revisão final
+test('fala ainda não entregue não se perde quando a janela desliza', () => {
+  const t = criarTranscricao();
+  const antigo = Array.from({ length: 30 }, (_, i) => `velha${i}`).join(' ');
+  t.receber(0, antigo);
+  const corte = antigo.length - 40;
+  t.receber(corte, antigo.slice(corte) + ' novo');
+  const novo = t.tomarNovo();
+  assert.ok(novo.startsWith('velha0 velha1'), novo);
+  assert.ok(novo.endsWith('velha29 novo'), novo);
+  assert.equal(novo.split(' ').filter((p) => p === 'velha29').length, 1);
+});
+test('palavras novas depois de um trecho reescrito são entregues', () => {
+  const t = criarTranscricao();
+  t.receber(0, 'custou vinte e cinco reais');
+  t.tomarNovo();
+  t.receber(0, 'custou 25 reais e eu achei caro demais');
+  assert.equal(t.tomarNovo(), 'e eu achei caro demais');
+});
+test('reescrita que muda o tamanho não corta palavra no meio', () => {
+  const t = criarTranscricao();
+  t.receber(0, 'eu fui na praia');
+  t.tomarNovo();
+  t.receber(0, 'eu fui na Praia Grande de Ubatuba ontem');
+  assert.equal(t.tomarNovo(), 'Grande de Ubatuba ontem');
+});
+test('última palavra completada depois não é repetida', () => {
+  const t = criarTranscricao();
+  t.receber(0, 'eu fui na pra');
+  t.tomarNovo();
+  t.receber(0, 'eu fui na praia hoje');
+  assert.equal(t.tomarNovo(), 'hoje');
+});

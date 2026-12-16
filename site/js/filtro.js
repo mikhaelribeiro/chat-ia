@@ -22,8 +22,11 @@ export function passaNoFiltro(texto, proibidas) {
   for (const termo of proibidas ?? []) {
     const t = emPalavras(termo);
     if (!t) continue;
-    if (variantes[0].includes(` ${t} `) || variantes[1].includes(` ${semRepeticao(t)} `)) {
-      return false;
+    // Também pega o plural simples ("praga" bloqueia "pragas").
+    for (const forma of [t, `${t}s`]) {
+      if (variantes[0].includes(` ${forma} `) || variantes[1].includes(` ${semRepeticao(forma)} `)) {
+        return false;
+      }
     }
   }
   return true;

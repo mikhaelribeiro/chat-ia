@@ -119,7 +119,7 @@ function mostrar(mensagem) {
 
 function avisar(texto) {
   aviso.textContent = texto;
-  aviso.hidden = false;
+  aviso.hidden = !texto;
 }
 
 const transcricao = criarTranscricao();
@@ -129,6 +129,7 @@ const motor = criarMotor({
   ajustes,
   aoEmitir: mostrar,
   aoErroDeChave: () => avisar('chave de IA inválida — confira o link do widget'),
+  aoFalha: (emFalha) => avisar(emFalha ? 'IA sem resposta — tentando de novo' : ''),
   // Sem chave, o chat se mexe sozinho para dar para ver o visual.
   ociosoMs: demo ? 5000 : 45000,
 });

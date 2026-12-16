@@ -73,7 +73,7 @@ Edite `site/js/personagens.js`: cada personagem tem `nick`, `cor` e `estilo`
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (65 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (75 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O
@@ -83,6 +83,8 @@ Edite `site/js/personagens.js`: cada personagem tem `nick`, `cor` e `estilo`
 
 - **Aviso "modo demonstração"**: o link do widget está sem a chave.
 - **Aviso "chave de IA inválida"**: a chave foi recusada; gere outra e um link novo.
+- **Aviso "IA sem resposta"**: a IA falhou três vezes seguidas (sinal ruim, serviço fora
+  do ar ou limite de gasto da chave atingido). O widget continua tentando sozinho.
 - **Chat parado com você falando**: confira "Moblin access" e "Speech to text"
   no widget, a permissão de reconhecimento de fala e o idioma do iPhone.
 - **Só aparece uma mensagem a cada 45 s**: a transcrição não está chegando

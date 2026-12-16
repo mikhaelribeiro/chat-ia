@@ -13,6 +13,7 @@ function montar({ respostas = [], gerar } = {}) {
   const esperas = [];
   let relogio = 1_000_000;
   let errosDeChave = 0;
+  const falhas = [];
   const transcricao = criarTranscricao();
   const gerador = {
     gerar: gerar ?? (async (pedido) => { chamadas.push(pedido); return respostas.shift() ?? []; }),
@@ -21,13 +22,14 @@ function montar({ respostas = [], gerar } = {}) {
     gerador, transcricao, ajustes: { ...AJUSTES_PADRAO },
     aoEmitir: (m) => emitidas.push(m),
     aoErroDeChave: () => { errosDeChave++; },
+    aoFalha: (emFalha) => falhas.push(emFalha),
     agora: () => relogio,
     esperar: async (ms) => { esperas.push(ms); },
     sorteio: () => 0.5,
   });
   return {
     motor, transcricao, chamadas, emitidas, esperas,
-    avancar: (ms) => { relogio += ms; }, erros: () => errosDeChave,
+    avancar: (ms) => { relogio += ms; }, erros: () => errosDeChave, falhas,
   };
 }
 
@@ -132,4 +134,26 @@ test('parar no meio interrompe as mensagens que faltavam', async () => {
   t.esperas.push = function (ms) { t.motor.parar(); return Array.prototype.push.call(this, ms); };
   await t.motor.ciclo();
   assert.deepEqual(t.emitidas.map((m) => m.texto), ['a']);
+});
+
+test('três falhas seguidas da API avisam uma vez; o próximo sucesso tira o aviso', async () => {
+  let n = 0;
+  const t = montar({ gerar: async () => { n++; if (n <= 4) throw new Error('api'); return []; } });
+  let fala = 'a';
+  for (let i = 0; i < 4; i++) {
+    t.transcricao.receber(0, fala); fala += ' b';
+    await t.motor.ciclo();
+    if (i === 1) assert.deepEqual(t.falhas, []);
+  }
+  assert.deepEqual(t.falhas, [true]);
+  t.transcricao.receber(0, fala);
+  await t.motor.ciclo();
+  assert.deepEqual(t.falhas, [true, false]);
+});
+test('falha isolada entre sucessos não avisa', async () => {
+  let n = 0;
+  const t = montar({ gerar: async () => { n++; if (n % 2) throw new Error('api'); return []; } });
+  let fala = 'a';
+  for (let i = 0; i < 6; i++) { t.transcricao.receber(0, fala); fala += ' b'; await t.motor.ciclo(); }
+  assert.deepEqual(t.falhas, []);
 });

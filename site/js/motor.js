@@ -6,6 +6,7 @@ import { ErroDeChave } from './gerador.js';
 export const INTERVALOS_S = [20, 14, 10, 7, 4];   // velocidade 1..5
 const HISTORICO_MAX = 15;
 const CONTEXTO_MAX = 300;
+const FALHAS_PARA_AVISAR = 3;
 
 export function criarMotor({
   gerador,
@@ -13,6 +14,7 @@ export function criarMotor({
   ajustes,
   aoEmitir,
   aoErroDeChave = () => {},
+  aoFalha = () => {},
   ociosoMs = 45_000,
   agora = () => Date.now(),
   esperar = (ms) => new Promise((ok) => setTimeout(ok, ms)),
@@ -22,6 +24,8 @@ export function criarMotor({
   let emCurso = false;
   let parado = false;
   let semChave = false;
+  let falhasSeguidas = 0;
+  let avisouFalha = false;
   let ultimaAtividade = agora();
   let antes = '';
   let timer = null;
@@ -50,10 +54,19 @@ export function criarMotor({
         if (erro instanceof ErroDeChave) {
           semChave = true;
           aoErroDeChave();
+        } else if (++falhasSeguidas >= FALHAS_PARA_AVISAR && !avisouFalha) {
+          avisouFalha = true;
+          aoFalha(true);
         }
         return;
       } finally {
         if (fala) antes = fala.slice(-CONTEXTO_MAX);
+      }
+
+      falhasSeguidas = 0;
+      if (avisouFalha) {
+        avisouFalha = false;
+        aoFalha(false);
       }
 
       for (let i = 0; i < mensagens.length; i++) {

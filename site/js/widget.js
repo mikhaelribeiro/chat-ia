@@ -6,15 +6,15 @@ const TEXTO_MAX = 200;
 
 export function mensagemReal(message) {
   if (!message || !Array.isArray(message.segments)) return null;
-  const texto = message.segments
-    .map((s) => (s && typeof s.text === 'string' ? s.text : ''))
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  // < e > saem para a mensagem não se passar por marcação no pedido feito à IA.
+  const limpar = (t) => t.replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim();
+  const texto = limpar(
+    message.segments.map((s) => (s && typeof s.text === 'string' ? s.text : '')).join(' '),
+  );
   if (!texto) return null;
-  const nick = (typeof message.user === 'string' && message.user.trim()) || '???';
+  const nick = (typeof message.user === 'string' && limpar(message.user)) || '???';
   return {
-    nick: Array.from(nick.trim()).slice(0, NICK_MAX).join(''),
+    nick: Array.from(nick).slice(0, NICK_MAX).join(''),
     texto: Array.from(texto).slice(0, TEXTO_MAX).join(''),
     ia: false,
   };

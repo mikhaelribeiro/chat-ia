@@ -18,6 +18,14 @@ export class ErroDeChave extends Error {
   }
 }
 
+// Falha passageira (rede, tempo limite, erro do serviço): o ciclo é descartado.
+export class ErroDeApi extends Error {
+  constructor(motivo) {
+    super(`A API não respondeu como esperado (${motivo}).`);
+    this.name = 'ErroDeApi';
+  }
+}
+
 const TONS = {
   1: 'bem comportado, simpático, quase sem piada',
   2: 'leve, com uma brincadeira ou outra',
@@ -81,8 +89,8 @@ export function validarResposta(texto, ajustes) {
     if (!personagem) continue;
     const limpo = item.texto.replace(/\s+/g, ' ').trim();
     if (!limpo || TEM_LINK.test(limpo)) continue;
+    if (!passaNoFiltro(limpo, ajustes.proibidas)) continue;
     const cortado = Array.from(limpo).slice(0, MAX_CARACTERES).join('').trim();
-    if (!passaNoFiltro(cortado, ajustes.proibidas)) continue;
     mensagens.push({ nick: personagem.nick, cor: personagem.cor, texto: cortado, ia: true });
   }
   return mensagens;
@@ -100,44 +108,46 @@ function comLimite(promessa, ms, aoEstourar) {
 }
 
 export function criarGerador({ chave, buscar = (...a) => fetch(...a), limiteMs = 10000 }) {
+  async function pedir(corpo, sinal) {
+    const resposta = await buscar(URL_API, {
+      method: 'POST',
+      signal: sinal,
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': chave,
+        'anthropic-version': '2026-10-21',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify(corpo),
+    });
+    if (resposta.status === 401 || resposta.status === 403) throw new ErroDeChave(resposta.status);
+    if (!resposta.ok) throw new ErroDeApi(`status ${resposta.status}`);
+    return resposta.json();
+  }
+
   async function gerar({ fala, antes, historico, ajustes, ocioso }) {
     const { system, user } = montarPrompt({ fala, antes, historico, ajustes, ocioso });
     const controle = new AbortController();
-    let resposta;
+    let dados;
     try {
-      resposta = await comLimite(
-        buscar(URL_API, {
-          method: 'POST',
-          signal: controle.signal,
-          headers: {
-            'content-type': 'application/json',
-            'x-api-key': chave,
-            'anthropic-version': '2026-10-21',
-            'anthropic-dangerous-direct-browser-access': 'true',
-          },
-          body: JSON.stringify({
-            model: MODELO,
-            max_tokens: 400,
-            thinking: { type: 'disabled' },
-            system,
-            messages: [{ role: 'user', content: user }],
-          }),
-        }),
+      // O limite cobre o pedido inteiro, inclusive a leitura do corpo da resposta.
+      dados = await comLimite(
+        pedir({
+          model: MODELO,
+          max_tokens: 400,
+          thinking: { type: 'disabled' },
+          system,
+          messages: [{ role: 'user', content: user }],
+        }, controle.signal),
         limiteMs,
         () => controle.abort(),
       );
-    } catch {
-      return [];
+    } catch (erro) {
+      if (erro instanceof ErroDeChave || erro instanceof ErroDeApi) throw erro;
+      throw new ErroDeApi(erro?.name === 'SyntaxError' ? 'resposta ilegível' : 'sem resposta');
     }
-    if (resposta.status === 401 || resposta.status === 403) throw new ErroDeChave(resposta.status);
-    if (!resposta.ok) return [];
-    let dados;
-    try {
-      dados = await resposta.json();
-    } catch {
-      return [];
-    }
-    if (dados?.stop_reason === 'refusal' || !Array.isArray(dados?.content)) return [];
+    if (dados?.stop_reason === 'refusal') return [];
+    if (!Array.isArray(dados?.content)) throw new ErroDeApi('resposta sem conteúdo');
     const texto = dados.content.filter((b) => b?.type === 'text').map((b) => b.text).join('');
     return validarResposta(texto, ajustes);
   }

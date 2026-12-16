@@ -17,3 +17,8 @@ test('lista vazia e entradas em branco passam', () =>
   assert.equal(passaNoFiltro('oi', ['', '  ']), true));
 test('bloqueia palavra esticada com letras repetidas', () =>
   assert.equal(passaNoFiltro('palavraaaao', ['palavrao']), false));
+test('bloqueia o plural simples da palavra proibida', () => {
+  assert.equal(passaNoFiltro('que palavroes', ['palavrao']), true);   // plural irregular não é coberto
+  assert.equal(passaNoFiltro('duas pragas aí', ['praga']), false);
+  assert.equal(passaNoFiltro('pragas', ['pragas']), false);
+});

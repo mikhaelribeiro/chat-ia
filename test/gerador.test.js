@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  montarPrompt, validarResposta, criarGerador, criarGeradorDemo, ErroDeChave, MODELO,
+  montarPrompt, validarResposta, criarGerador, criarGeradorDemo, ErroDeChave, ErroDeApi, MODELO,
 } from '../site/js/gerador.js';
 import { PERSONAGENS } from '../site/js/personagens.js';
 import { AJUSTES_PADRAO } from '../site/js/ajustes.js';
@@ -95,26 +95,35 @@ test('criarGerador chama a API de mensagens com chave, modelo e cabeçalho de na
   assert.ok(corpo.system.includes(P0.nick));
   assert.ok(corpo.messages[0].content.includes('oi chat'));
 });
-test('criarGerador devolve [] quando a rede falha', async () => {
+test('criarGerador rejeita com ErroDeApi quando a rede falha', async () => {
   const buscar = async () => { throw new TypeError('Failed to fetch'); };
-  assert.deepEqual(await criarGerador({ chave: 'k', buscar }).gerar(pedido), []);
+  await assert.rejects(criarGerador({ chave: 'k', buscar }).gerar(pedido), ErroDeApi);
 });
-test('criarGerador devolve [] em erro 500 e 429', async () => {
-  for (const status of [500, 429, 529]) {
+test('criarGerador rejeita com ErroDeApi em erro 400, 429, 500 e 529', async () => {
+  for (const status of [400, 429, 500, 529]) {
     const buscar = async () => ({ ok: false, status, json: async () => ({}) });
-    assert.deepEqual(await criarGerador({ chave: 'k', buscar }).gerar(pedido), []);
+    await assert.rejects(criarGerador({ chave: 'k', buscar }).gerar(pedido), ErroDeApi);
   }
 });
-test('criarGerador devolve [] quando a resposta passa do tempo limite', async () => {
+test('criarGerador rejeita com ErroDeApi quando a resposta passa do tempo limite', async () => {
   const buscar = () => new Promise(() => {});
-  const r = await criarGerador({ chave: 'k', buscar, limiteMs: 20 }).gerar(pedido);
-  assert.deepEqual(r, []);
+  await assert.rejects(criarGerador({ chave: 'k', buscar, limiteMs: 20 }).gerar(pedido), ErroDeApi);
 });
-test('criarGerador devolve [] em recusa e em corpo inesperado', async () => {
+test('o tempo limite também vale para o corpo da resposta', async () => {
+  const buscar = async () => ({ ok: true, status: 200, json: () => new Promise(() => {}) });
+  await assert.rejects(criarGerador({ chave: 'k', buscar, limiteMs: 20 }).gerar(pedido), ErroDeApi);
+});
+test('criarGerador rejeita com ErroDeApi em corpo inesperado e devolve [] em recusa', async () => {
   const recusa = async () => respostaOk('', { stop_reason: 'refusal', content: [] });
   assert.deepEqual(await criarGerador({ chave: 'k', buscar: recusa }).gerar(pedido), []);
   const torto = async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('x'); } });
-  assert.deepEqual(await criarGerador({ chave: 'k', buscar: torto }).gerar(pedido), []);
+  await assert.rejects(criarGerador({ chave: 'k', buscar: torto }).gerar(pedido), ErroDeApi);
+  const semConteudo = async () => ({ ok: true, status: 200, json: async () => ({}) });
+  await assert.rejects(criarGerador({ chave: 'k', buscar: semConteudo }).gerar(pedido), ErroDeApi);
+});
+test('validarResposta filtra o texto inteiro antes de cortar', () => {
+  const r = validarResposta(json([{ nick: P0.nick, texto: 'a'.repeat(136) + ' palavrao' }]), A);
+  assert.deepEqual(r, []);
 });
 test('criarGerador rejeita com ErroDeChave em 401 e 403, sem a chave na mensagem', async () => {
   for (const status of [401, 403]) {
