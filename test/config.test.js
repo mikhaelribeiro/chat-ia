@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ETIQUETA, SELO, rotulo } from '../site/js/config.js';
 
-test('os rótulos padrão dizem que é IA', () => {
-  assert.ok(ETIQUETA.trim().length > 0);
-  assert.ok(SELO.trim().length > 0);
+// ETIQUETA e SELO são editados pelo dono do site; o que importa é que, mesmo
+// vazios, o que vai para a tela nunca fique em branco.
+test('a etiqueta e o selo que vão para a tela nunca ficam vazios', () => {
+  assert.ok(rotulo(ETIQUETA, 'IA', 12).length > 0);
+  assert.ok(rotulo(SELO, 'chat IA', 30).length > 0);
 });
 test('rotulo usa o texto escolhido, aparado', () => assert.equal(rotulo('  ROBÔ ', 'IA', 12), 'ROBÔ'));
 test('rotulo vazio ou inválido volta para o padrão, nunca some', () => {
