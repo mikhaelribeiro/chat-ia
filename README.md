@@ -66,6 +66,16 @@ modo demonstração com frases prontas.
 Para rodar localmente: `python3 -m http.server 8765 -d site` e abra
 `http://localhost:8765/ajustes.html`.
 
+## Mudar a etiqueta de IA
+
+Edite `site/js/config.js`. Lá ficam dois textos:
+
+- `ETIQUETA`: o que aparece antes do nick em cada mensagem gerada (padrão `IA`).
+- `SELO`: o que aparece fixo no topo do painel (padrão `chat IA`).
+
+Troque o texto entre aspas, salve e publique de novo. Se deixar vazio, volta
+para o padrão.
+
 ## Personalizar os personagens
 
 Edite `site/js/personagens.js`: cada personagem tem `nick`, `cor` e `estilo`
@@ -73,7 +83,7 @@ Edite `site/js/personagens.js`: cada personagem tem `nick`, `cor` e `estilo`
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (75 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (79 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O

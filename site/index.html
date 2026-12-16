@@ -83,6 +83,7 @@
 </div>
 
 <script type="module">
+import { ETIQUETA, SELO, rotulo } from './js/config.js';
 import { lerAjustes } from './js/ajustes.js';
 import { criarGerador, criarGeradorDemo } from './js/gerador.js';
 import { criarTranscricao } from './js/transcricao.js';
@@ -90,6 +91,8 @@ import { criarMotor } from './js/motor.js';
 import { tratarAvisoDoMoblin } from './js/widget.js';
 
 const MAX_NA_TELA = 25;
+const TEXTO_ETIQUETA = rotulo(ETIQUETA, 'IA', 12);
+document.getElementById('selo').textContent = rotulo(SELO, 'chat IA', 30);
 const lista = document.getElementById('lista');
 const aviso = document.getElementById('aviso');
 
@@ -103,7 +106,7 @@ function mostrar(mensagem) {
   if (mensagem.ia) {
     const etiqueta = document.createElement('span');
     etiqueta.className = 'etiqueta';
-    etiqueta.textContent = 'IA';
+    etiqueta.textContent = TEXTO_ETIQUETA;
     li.append(etiqueta);
   } else {
     li.className = 'real';
