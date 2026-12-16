@@ -1,61 +1,67 @@
-# Chat IA para live na Kick — design
+# Chat IA para live na Kick (Moblin) — design
+
+Substitui a versão anterior (servidor local + OBS): o streamer transmite pelo
+Moblin, no iPhone, direto para a Kick.
 
 ## Intenção
-Um painel de chat com "espectadores" de IA que reagem ao que o streamer fala,
-exibido na live via OBS como parte assumida do show. Serve para ter com quem
-interagir e preencher silêncio em lives com pouca gente.
+Um chat com "espectadores" de IA que reagem ao que o streamer fala, exibido na
+live como parte assumida do show, para ter com quem interagir e preencher
+silêncio em lives com pouca gente.
 
 ## Objetivos
-- Mensagens curtas, em português, com cara de chat de live, reagindo ao que foi
-  dito nos últimos segundos.
-- Personagens fixos e reconhecíveis (8 a 12), para o streamer responder pelo nome.
-- Controle ao vivo: velocidade, nível de zoeira, pausar, palavras/assuntos proibidos.
-- Rodar no PC do streamer com um comando.
+- Uma página web usada como widget de navegador do Moblin, com fundo transparente.
+- Mensagens curtas em português, com cara de chat de live, reagindo à fala
+  recente do streamer (transcrição entregue pelo próprio Moblin).
+- Personagens fixos e reconhecíveis (10), para responder a eles pelo nome.
+- Chat real da Kick misturado no mesmo painel (o Moblin entrega as mensagens).
+- Ajustes sem mexer em código: uma página de ajustes gera o link do widget.
 
 ## Fora do escopo
-- Postar no chat real da Kick ou usar contas da Kick (qualquer forma).
-- Enxergar a tela do jogo e misturar o chat real da Kick (possíveis depois).
+- Postar no chat da Kick ou usar contas da Kick, de qualquer forma.
+- Enxergar a imagem da live.
+- Servidor próprio.
 
 ## Anti-objetivos
-- Parecer chat de gente real: o overlay sempre mostra o selo "chat IA"
-  (não há opção para removê-lo).
-- Mensagens ofensivas no ar: filtro de palavras aplicado antes de exibir.
+- Parecer gente real: selo fixo "chat IA" no painel e etiqueta "IA" em cada
+  mensagem gerada; nenhuma opção remove os dois. Mensagens reais não têm etiqueta.
+- Mensagens ofensivas no ar: filtro de palavras antes de exibir.
+- Vazar a chave: ela nunca é desenhada na página nem enviada a outro lugar
+  além da API da Anthropic.
 
 ## Abordagens consideradas
-1. **Servidor local + painel no Chrome que transcreve o microfone (escolhida).**
-   O painel de controle, aberto no Chrome, usa o reconhecimento de fala do
-   navegador (pt-BR, grátis) e envia o texto ao servidor; o servidor pede as
-   mensagens à IA e as envia ao overlay. Simples, sem instalar modelo de voz.
-   Limite: o painel precisa ficar aberto no Chrome/Edge durante a live.
-2. Transcrição local com Whisper. Independe do navegador, mas exige instalação
-   pesada e GPU/CPU disputando com o jogo e o OBS.
-3. Transcrição por serviço pago em nuvem. Melhor qualidade, mas custo e mais
-   uma chave para configurar.
-
-A fonte de navegador do OBS não tem reconhecimento de fala, por isso a
-transcrição fica no painel e não no overlay.
+1. **Página estática, chave no link (escolhida).** A página chama a API da
+   Anthropic direto do widget; chave e ajustes ficam no fragmento do link
+   (`#...`), que o navegador não envia ao servidor de hospedagem. Grátis e sem
+   servidor. Risco: quem vê o link vê a chave; mitigado com chave de limite
+   baixo e aviso para não mostrar as configurações do Moblin na live.
+2. Página + função na nuvem guardando a chave. Mais protegido, mas exige outra
+   conta, deploy e manutenção.
+3. Servidor no PC de casa. Descartado: o celular na rua não o alcança.
 
 ## Como funciona
-- `servidor` (Node): serve as duas páginas, mantém o estado (config, fala
-  recente, histórico das últimas mensagens) e fala com as páginas por WebSocket.
-- `/painel` (Chrome): captura a fala, mostra a transcrição, controles e uma
-  caixa para digitar contexto manual ("comecei uma ranked"), útil também como
-  reserva se o microfone falhar.
-- `/overlay` (fonte de navegador no OBS): fundo transparente, mensagens subindo,
-  nicks coloridos, selo "chat IA".
-- Ciclo: a cada N segundos (conforme a velocidade), se houve fala nova, o
-  servidor envia à IA os personagens, a fala recente e as últimas mensagens, e
-  recebe de 1 a 4 mensagens em JSON. Sem fala nova por um tempo, gera no máximo
-  uma mensagem ociosa ocasional. As mensagens saem espaçadas, não em bloco.
-- IA: API da Anthropic, modelo `claude-haiku-5-5` (rápido e barato), chave em
-  `.env`. Sem chave, o servidor roda em modo demonstração com mensagens prontas.
-- Filtro: lista de palavras proibidas (configurável no painel) descarta a
-  mensagem inteira; assuntos proibidos entram na instrução da IA.
+- `index.html`: o widget. Assina `speechToText` e `chat` na API JavaScript do
+  Moblin (`moblin.subscribe`, `moblin.onmessage`).
+- A transcrição chega como janela deslizante (`position`, `text`); a página
+  extrai só o trecho novo.
+- A cada intervalo (conforme a velocidade), se houve fala nova, pede à IA de 1 a
+  4 mensagens em JSON, com os personagens, a fala recente e as últimas
+  mensagens. Sem fala nova por 45 s, no máximo uma mensagem ociosa. As
+  mensagens saem espaçadas.
+- IA: `claude-haiku-5-5`. Sem chave no link: modo demonstração com frases prontas.
+- Filtro: palavras proibidas descartam a mensagem; assuntos proibidos entram
+  na instrução da IA. O filtro vale só para as mensagens de IA.
+- `ajustes.html`: formulário (chave, velocidade, zoeira, palavras e assuntos
+  proibidos, mostrar chat real) que monta o link e mostra uma prévia.
+- Fora do Moblin (navegador comum), a página funciona em modo de teste, com uma
+  caixa para digitar a "fala".
 
-## Decisões minhas (não discutidas)
-- Node + `ws` + SDK da Anthropic; páginas em HTML/JS puro, sem build.
-- Personagens em `personagens.json`, editável à mão.
-- Config salva em arquivo local para persistir entre lives.
+## Decisões minhas
+- HTML + módulos JS puros, sem build e sem dependências; testes com `node --test`.
+- Hospedagem: qualquer serviço de páginas estáticas com HTTPS; domínio próprio
+  é opcional.
+- Personagens em `personagens.js`, editável à mão.
 
-## Fica para quem constrói
-Visual exato do overlay, texto dos personagens, intervalos padrão.
+## Limites conhecidos
+- Não há como testar dentro do Moblin neste ambiente; o teste usa um objeto
+  `moblin` simulado conforme a documentação do app.
+- Ajustes só mudam trocando o link do widget (não há painel ao vivo).
