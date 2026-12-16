@@ -177,7 +177,7 @@ const navegador = await chromium.launch();
     return lerAjustes(new URL(l).hash);
   }, link);
   conferir(JSON.stringify(lido) === JSON.stringify({ chave: CHAVE, velocidade: 5, zoeira: 2,
-    proibidas: ['palavrão', 'a,b', 'x&y'], assuntos: ['política'], chatReal: false, ia: 'anthropic' }), 'ajustes: link copiado guarda tudo');
+    proibidas: ['palavrão', 'a,b', 'x&y'], assuntos: ['política'], chatReal: false, ia: 'anthropic', diag: false }), 'ajustes: link copiado guarda tudo');
   conferir(new URL(link).pathname.endsWith('/index.html'), 'ajustes: link aponta para o widget');
   const quadro = page.frameLocator('#previa');
   await quadro.locator('#lista li').first().waitFor({ timeout: 15000 });
@@ -192,6 +192,64 @@ const navegador = await chromium.launch();
   conferir(erros.length === 0, `ajustes: sem erros ${erros.join(' | ')}`);
   await page.screenshot({ path: 'verificacao/ajustes.png' });
   await ctx.close();
+}
+
+// (d2) botão de testar a chave e modo diagnóstico
+{
+  const page = await navegador.newPage({ viewport: { width: 1100, height: 900 } });
+  let status = 200;
+  await page.route('https://generativelanguage.googleapis.com/**', async (rota) => {
+    if (rota.request().method() === 'OPTIONS') {
+      return rota.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST' } });
+    }
+    const corpo = status === 200
+      ? { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify([{ nick: 'so_emote', texto: 'boa noite' }]) }] } }] }
+      : { error: { code: 400, message: 'API key not valid.', details: [{ reason: 'API_KEY_INVALID' }] } };
+    await rota.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(corpo) });
+  });
+  await page.goto(`${BASE}/ajustes.html`);
+  await page.click('#testar');
+  conferir((await page.innerText('#resultado')).includes('Cole a chave'), 'testar: pede a chave quando está vazia');
+  await page.fill('#chave', 'AIzaChaveDeTeste123');
+  await page.click('#testar');
+  await page.waitForFunction(() => document.getElementById('resultado').textContent.startsWith('Funcionou'), null, { timeout: 15000 });
+  conferir((await page.innerText('#resultado')).includes('so_emote: boa noite'), 'testar: mostra que funcionou, com exemplo');
+  status = 400;
+  await page.click('#testar');
+  await page.waitForFunction(() => document.getElementById('resultado').textContent.includes('recusada'), null, { timeout: 15000 });
+  conferir(!(await page.innerText('body')).includes('AIzaChaveDeTeste123'), 'testar: chave recusada, sem mostrar a chave');
+  await page.close();
+
+  const w = await navegador.newPage({ viewport: { width: 420, height: 640 } });
+  await w.addInitScript(moblinFalso);
+  await w.route('https://api.anthropic.com/**', (rota) => rota.fulfill({ status: 429, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
+  await w.goto(`${BASE}/index.html#k=${CHAVE}&v=5&d=1`);
+  await w.waitForFunction(() => globalThis.moblin.onmessage !== null);
+  conferir((await w.innerText('#diag')).includes('Moblin: detectado'), 'diagnóstico: mostra que achou o Moblin');
+  await w.evaluate(() => moblin.onmessage({ speechToText: { position: 0, text: 'testando um dois três' } }));
+  await w.waitForFunction(() => document.getElementById('diag').textContent.includes('FALHOU'), null, { timeout: 15000 });
+  const d = await w.innerText('#diag');
+  conferir(d.includes('fala recebida: 1') && d.includes('testando um dois três'), 'diagnóstico: mostra a fala recebida');
+  conferir(d.includes('status 429'), 'diagnóstico: mostra o motivo da falha');
+  conferir(!d.includes(CHAVE), 'diagnóstico: não mostra a chave');
+  await w.close();
+  const s2 = await navegador.newPage();
+  await s2.goto(`${BASE}/index.html#v=5`);
+  conferir(await s2.isHidden('#diag'), 'diagnóstico: escondido quando não foi pedido');
+  await s2.close();
+}
+
+// (e) arquivo antigo em cache: a página de ajustes avisa em vez de ficar com o link vazio
+{
+  const page = await navegador.newPage({ viewport: { width: 500, height: 800 } });
+  await page.route('**/js/ajustes.js', (rota) => rota.fulfill({
+    status: 200, contentType: 'text/javascript', body: 'export const versaoAntiga = true;',
+  }));
+  await page.goto(`${BASE}/ajustes.html`);
+  await page.waitForTimeout(5000);
+  const texto = await page.innerText('#link');
+  conferir(/atualize a página/i.test(texto), `ajustes: avisa quando não carrega (“${texto.slice(0, 60)}”)`);
+  await page.close();
 }
 
 await navegador.close();

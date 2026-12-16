@@ -2,6 +2,7 @@
 // O fragmento não é enviado ao servidor de hospedagem.
 //   k = chave da API   v = velocidade (1-5)   z = zoeira (1-5)
 //   i = qual IA (a = Anthropic, g = Gemini; sem isso, deduz pela chave)
+//   d = mostrar diagnóstico na tela (1/0)
 //   p = palavras proibidas   a = assuntos proibidos   r = mostrar chat real (1/0)
 
 export const AJUSTES_PADRAO = Object.freeze({
@@ -12,6 +13,7 @@ export const AJUSTES_PADRAO = Object.freeze({
   assuntos: Object.freeze([]),
   chatReal: true,
   ia: 'anthropic',
+  diag: false,
 });
 
 function nivel(valor, padrao) {
@@ -54,6 +56,7 @@ export function lerAjustes(fragmento) {
     assuntos: lista(p.get('a')),
     chatReal: p.get('r') !== '0',
     ia: escolha === 'g' ? 'gemini' : escolha === 'a' ? 'anthropic' : iaPelaChave(chave),
+    diag: p.get('d') === '1',
   };
 }
 
@@ -67,5 +70,6 @@ export function montarFragmento(ajustes) {
   if (ajustes.proibidas?.length) p.set('p', juntar(ajustes.proibidas));
   if (ajustes.assuntos?.length) p.set('a', juntar(ajustes.assuntos));
   p.set('r', ajustes.chatReal ? '1' : '0');
+  if (ajustes.diag) p.set('d', '1');
   return p.toString();
 }

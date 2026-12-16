@@ -32,6 +32,13 @@
     padding: 0.2em 0.6em; border-radius: 0.4em;
   }
   #aviso[hidden] { display: none; }
+  #diag {
+    align-self: flex-start; margin-top: 0.3em; max-width: 100%;
+    background: rgba(0, 0, 0, 0.8); color: #a7f3d0;
+    font: 0.55em/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+    padding: 0.4em 0.6em; border-radius: 0.4em;
+  }
+  #diag[hidden] { display: none; }
   #lista {
     flex: 1; min-height: 0; overflow: hidden;
     display: flex; flex-direction: column; justify-content: flex-end;
@@ -74,6 +81,7 @@
 <div id="painel">
   <div id="selo">chat IA</div>
   <div id="aviso" role="status" hidden></div>
+  <div id="diag" hidden></div>
   <ul id="lista" aria-live="off"></ul>
   <form id="teste" hidden>
     <input id="fala" autocomplete="off" aria-label="Fala de teste"
@@ -82,6 +90,16 @@
   </form>
 </div>
 
+<script>
+// Se a página não conseguir carregar o código (arquivo antigo guardado, sem internet),
+// avisa na tela em vez de ficar parada sem explicação.
+addEventListener('error', () => {
+  const aviso = document.getElementById('aviso');
+  if (window.__chatPronto || !aviso) return;
+  aviso.textContent = 'o chat não carregou — feche e abra o app de novo';
+  aviso.hidden = false;
+}, true);
+</script>
 <script type="module">
 import { ETIQUETA, SELO, rotulo } from './js/config.js';
 import { lerAjustes } from './js/ajustes.js';
@@ -125,6 +143,23 @@ function avisar(texto) {
   aviso.hidden = !texto;
 }
 
+// Modo diagnóstico (d=1 no link): mostra na tela o que chega do Moblin e o que a IA devolve.
+const estado = { falas: 0, chats: 0, ultima: '', ia: 'ainda não chamada' };
+const hora = () => new Date().toLocaleTimeString('pt-BR');
+function diagnosticar() {
+  if (!ajustes.diag) return;
+  const quadro = document.getElementById('diag');
+  quadro.hidden = false;
+  quadro.textContent = [
+    `Moblin: ${noMoblin ? 'detectado' : 'NÃO detectado (navegador comum)'}`,
+    `IA: ${demo ? 'sem chave (demonstração)' : ajustes.ia}`,
+    `fala recebida: ${estado.falas} aviso(s)`,
+    `última fala: ${estado.ultima || '(nada ainda)'}`,
+    `chat real: ${estado.chats} mensagem(ns)`,
+    `última chamada: ${estado.ia}`,
+  ].join('\n');
+}
+
 const transcricao = criarTranscricao();
 const motor = criarMotor({
   gerador: demo ? criarGeradorDemo() : criarGerador({ chave: ajustes.chave, ia: ajustes.ia }),
@@ -133,6 +168,12 @@ const motor = criarMotor({
   aoEmitir: mostrar,
   aoErroDeChave: () => avisar('chave de IA inválida — confira o link do widget'),
   aoFalha: (emFalha) => avisar(emFalha ? 'IA sem resposta — tentando de novo' : ''),
+  aoEvento: (tipo, d) => {
+    if (tipo === 'pedido') estado.ia = d.ocioso ? 'pedindo mensagem solta…' : `pedindo reação a ${d.fala.length} letras…`;
+    if (tipo === 'resposta') estado.ia = `respondeu ${d.quantas} mensagem(ns) às ${hora()}`;
+    if (tipo === 'falha') estado.ia = `FALHOU às ${hora()}: ${d.motivo}`;
+    diagnosticar();
+  },
   // Sem chave, o chat se mexe sozinho para dar para ver o visual.
   ociosoMs: demo ? 5000 : 45000,
 });
@@ -141,6 +182,9 @@ if (demo) avisar('modo demonstração — sem chave de IA no link');
 
 if (noMoblin) {
   moblin.onmessage = (dados) => {
+    if (dados?.speechToText) { estado.falas++; estado.ultima = String(dados.speechToText.text ?? '').slice(-60); }
+    if (dados?.chat) estado.chats++;
+    diagnosticar();
     tratarAvisoDoMoblin(dados, {
       transcricao,
       chatReal: ajustes.chatReal,
@@ -166,9 +210,11 @@ if (noMoblin) {
   });
 }
 
+diagnosticar();
 motor.iniciar();
 // Trocar os ajustes no link recarrega o widget com eles.
 addEventListener('hashchange', () => location.reload());
+window.__chatPronto = true;
 </script>
 </body>
 </html>

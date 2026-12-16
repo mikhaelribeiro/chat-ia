@@ -91,11 +91,16 @@
       <textarea id="assuntos"></textarea>
 
       <label class="marcar"><input id="chatReal" type="checkbox" checked> Mostrar também o chat real da Kick</label>
+      <label class="marcar"><input id="diag" type="checkbox"> Mostrar diagnóstico na tela
+        <span class="dica">Para descobrir problemas. Desligue antes da live.</span></label>
+
+      <button id="testar" type="button">Testar a chave</button>
+      <p id="resultado" class="dica" role="status" style="margin:10px 0 0; font-size:1rem"></p>
     </form>
 
     <div class="caixa" style="margin-top:16px">
       <h2>Link do widget</h2>
-      <code id="link" aria-live="polite"></code>
+      <code id="link" aria-live="polite">Carregando… Se este texto não sumir em alguns segundos, atualize a página.</code>
       <button id="copiar" type="button">Copiar link</button><span id="copiado" role="status"></span>
     </div>
 
@@ -114,6 +119,7 @@
 <script type="module">
 import { lerAjustes, montarFragmento, iaPelaChave } from './js/ajustes.js';
 import { INTERVALOS_S } from './js/motor.js';
+import { criarGerador, ErroDeChave } from './js/gerador.js';
 
 const $ = (id) => document.getElementById(id);
 const ZOEIRA = ['comportado', 'leve', 'descontraído', 'bem zoeiro', 'no máximo'];
@@ -128,6 +134,7 @@ $('zoeira').value = inicial.zoeira;
 $('proibidas').value = inicial.proibidas.join('\n');
 $('assuntos').value = inicial.assuntos.join('\n');
 $('chatReal').checked = inicial.chatReal;
+$('diag').checked = inicial.diag;
 history.replaceState(null, '', location.pathname);   // tira a chave da barra de endereço
 
 function ler() {
@@ -139,6 +146,7 @@ function ler() {
     proibidas: linhas($('proibidas').value),
     assuntos: linhas($('assuntos').value),
     chatReal: $('chatReal').checked,
+    diag: $('diag').checked,
   };
 }
 
@@ -179,6 +187,32 @@ $('copiar').addEventListener('click', async () => {
     $('copiado').textContent = 'não consegui copiar sozinho: o link está selecionado, copie com Ctrl+C';
   }
 });
+// Faz um pedido de verdade à IA escolhida, para saber se a chave funciona.
+$('testar').addEventListener('click', async () => {
+  const ajustes = ler();
+  const saida = $('resultado');
+  if (!ajustes.chave) { saida.textContent = 'Cole a chave primeiro.'; return; }
+  const nome = ajustes.ia === 'gemini' ? 'Gemini' : 'Anthropic';
+  saida.textContent = `Perguntando ao ${nome}…`;
+  $('testar').disabled = true;
+  const inicio = performance.now();
+  try {
+    const mensagens = await criarGerador({ chave: ajustes.chave, ia: ajustes.ia, limiteMs: 20000 }).gerar({
+      fala: 'boa noite chat, cheguei agora, tudo certo com vocês?', historico: [], ajustes, ocioso: false,
+    });
+    const segundos = ((performance.now() - inicio) / 1000).toFixed(1);
+    saida.textContent = mensagens.length
+      ? `Funcionou: o ${nome} respondeu em ${segundos} s. Exemplo: ${mensagens[0].nick}: ${mensagens[0].texto}`
+      : `O ${nome} respondeu em ${segundos} s, mas nenhuma mensagem passou no filtro. A chave funciona; tente de novo.`;
+  } catch (erro) {
+    saida.textContent = erro instanceof ErroDeChave
+      ? `A chave foi recusada pelo ${nome}. Confira se copiou inteira e se a opção "Qual IA" está certa.`
+      : `O ${nome} não respondeu: ${erro.message} Se for status 429, é limite de uso; se persistir, tente mais tarde.`;
+  } finally {
+    $('testar').disabled = false;
+  }
+});
+
 atualizar();
 </script>
 </body>

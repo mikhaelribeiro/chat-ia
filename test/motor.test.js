@@ -14,6 +14,7 @@ function montar({ respostas = [], gerar } = {}) {
   let relogio = 1_000_000;
   let errosDeChave = 0;
   const falhas = [];
+  const eventos = [];
   const transcricao = criarTranscricao();
   const gerador = {
     gerar: gerar ?? (async (pedido) => { chamadas.push(pedido); return respostas.shift() ?? []; }),
@@ -23,13 +24,14 @@ function montar({ respostas = [], gerar } = {}) {
     aoEmitir: (m) => emitidas.push(m),
     aoErroDeChave: () => { errosDeChave++; },
     aoFalha: (emFalha) => falhas.push(emFalha),
+    aoEvento: (tipo, detalhe) => eventos.push([tipo, detalhe]),
     agora: () => relogio,
     esperar: async (ms) => { esperas.push(ms); },
     sorteio: () => 0.5,
   });
   return {
     motor, transcricao, chamadas, emitidas, esperas,
-    avancar: (ms) => { relogio += ms; }, erros: () => errosDeChave, falhas,
+    avancar: (ms) => { relogio += ms; }, erros: () => errosDeChave, falhas, eventos,
   };
 }
 
@@ -156,4 +158,19 @@ test('falha isolada entre sucessos não avisa', async () => {
   let fala = 'a';
   for (let i = 0; i < 6; i++) { t.transcricao.receber(0, fala); fala += ' b'; await t.motor.ciclo(); }
   assert.deepEqual(t.falhas, []);
+});
+
+test('eventos de diagnóstico: pedido, resposta e falha com o motivo', async () => {
+  let n = 0;
+  const t = montar({ gerar: async () => { n++; if (n === 2) throw new Error('status 429'); return [msg('a'), msg('b')]; } });
+  t.transcricao.receber(0, 'oi chat');
+  await t.motor.ciclo();
+  t.transcricao.receber(0, 'oi chat de novo');
+  await t.motor.ciclo();
+  assert.deepEqual(t.eventos, [
+    ['pedido', { fala: 'oi chat', ocioso: false }],
+    ['resposta', { quantas: 2 }],
+    ['pedido', { fala: 'de novo', ocioso: false }],
+    ['falha', { motivo: 'status 429' }],
+  ]);
 });

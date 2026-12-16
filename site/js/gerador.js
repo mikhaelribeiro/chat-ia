@@ -112,6 +112,16 @@ function comLimite(promessa, ms, aoEstourar) {
 // Cada IA tem seu formato de pedido e de resposta. Cada função devolve o texto
 // que a IA escreveu, ou null quando ela se recusou a responder.
 
+// Lê o motivo que a API deu para o erro (sem derrubar nada se o corpo for ilegível).
+async function motivoDoErro(resposta) {
+  let texto = '';
+  try {
+    const corpo = await resposta.json();
+    texto = String(corpo?.error?.message ?? '');
+  } catch { /* sem corpo legível */ }
+  return `status ${resposta.status}${texto ? `: ${texto.slice(0, 160)}` : ''}`;
+}
+
 async function pedirAnthropic({ chave, buscar, sinal, system, user }) {
   const resposta = await buscar(URL_API, {
     method: 'POST',
@@ -131,7 +141,7 @@ async function pedirAnthropic({ chave, buscar, sinal, system, user }) {
     }),
   });
   if (resposta.status === 401 || resposta.status === 403) throw new ErroDeChave(resposta.status);
-  if (!resposta.ok) throw new ErroDeApi(`status ${resposta.status}`);
+  if (!resposta.ok) throw new ErroDeApi(await motivoDoErro(resposta));
   const dados = await resposta.json();
   if (dados?.stop_reason === 'refusal') return null;
   if (!Array.isArray(dados?.content)) throw new ErroDeApi('resposta sem conteúdo');
@@ -152,15 +162,10 @@ async function pedirGemini({ chave, buscar, sinal, system, user }) {
   });
   if (resposta.status === 401 || resposta.status === 403) throw new ErroDeChave(resposta.status);
   if (!resposta.ok) {
+    const motivo = await motivoDoErro(resposta);
     // O Google responde 400 (e não 401) quando a chave é inválida.
-    let detalhe = '';
-    try {
-      detalhe = JSON.stringify(await resposta.json());
-    } catch { /* corpo ilegível: trata como falha comum */ }
-    if (resposta.status === 400 && /API_KEY_INVALID|API key not valid/i.test(detalhe)) {
-      throw new ErroDeChave(400);
-    }
-    throw new ErroDeApi(`status ${resposta.status}`);
+    if (resposta.status === 400 && /API key not valid|API_KEY_INVALID/i.test(motivo)) throw new ErroDeChave(400);
+    throw new ErroDeApi(motivo);
   }
   const dados = await resposta.json();
   if (dados?.promptFeedback?.blockReason) return null;

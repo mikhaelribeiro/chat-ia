@@ -214,3 +214,11 @@ test('Gemini: corpo inesperado vira ErroDeApi e o tempo limite também vale', as
   const lento = () => new Promise(() => {});
   await assert.rejects(criarGerador({ chave: 'k', ia: 'gemini', buscar: lento, limiteMs: 20 }).gerar(pedido), ErroDeApi);
 });
+test('ErroDeApi leva o motivo dado pela API, para o diagnóstico', async () => {
+  const google = async () => ({ ok: false, status: 429, json: async () => ({ error: { message: 'Quota exceeded for metric X. ' + 'z'.repeat(400) } }) });
+  await assert.rejects(criarGerador({ chave: 'k', ia: 'gemini', buscar: google }).gerar(pedido),
+    (e) => e instanceof ErroDeApi && e.message.includes('status 429') && e.message.includes('Quota exceeded') && e.message.length < 260);
+  const anthropic = async () => ({ ok: false, status: 400, json: async () => ({ error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } }) });
+  await assert.rejects(criarGerador({ chave: 'k', buscar: anthropic }).gerar(pedido),
+    (e) => e instanceof ErroDeApi && e.message.includes('status 400') && e.message.includes('credit balance is too low'));
+});

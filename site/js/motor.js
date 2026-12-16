@@ -15,6 +15,7 @@ export function criarMotor({
   aoEmitir,
   aoErroDeChave = () => {},
   aoFalha = () => {},
+  aoEvento = () => {},   // para o modo diagnóstico: ('pedido' | 'resposta' | 'falha', detalhe)
   ociosoMs = 45_000,
   agora = () => Date.now(),
   esperar = (ms) => new Promise((ok) => setTimeout(ok, ms)),
@@ -48,9 +49,11 @@ export function criarMotor({
       ultimaAtividade = agora();
 
       let mensagens = [];
+      aoEvento('pedido', { fala, ocioso });
       try {
         mensagens = await gerador.gerar({ fala, antes, historico: [...historico], ajustes, ocioso });
       } catch (erro) {
+        aoEvento('falha', { motivo: String(erro?.message ?? erro) });
         if (erro instanceof ErroDeChave) {
           semChave = true;
           aoErroDeChave();
@@ -63,6 +66,7 @@ export function criarMotor({
         if (fala) antes = fala.slice(-CONTEXTO_MAX);
       }
 
+      aoEvento('resposta', { quantas: mensagens.length });
       falhasSeguidas = 0;
       if (avisouFalha) {
         avisouFalha = false;

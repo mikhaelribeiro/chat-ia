@@ -9,7 +9,7 @@ test('fragmento vazio dá o padrão', () => {
 });
 test('ida e volta preserva tudo, com acento, vírgula e & nas listas', () => {
   const x = { chave: 'sk-ant-abc+/=123', velocidade: 5, zoeira: 1,
-    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false, ia: 'gemini' };
+    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false, ia: 'gemini', diag: true };
   assert.deepEqual(lerAjustes('#' + montarFragmento(x)), x);
 });
 test('limita velocidade e zoeira a 1..5', () => {
@@ -48,4 +48,10 @@ test('a IA padrão é a Anthropic e o link pode escolher o Gemini', () => {
 test('sem escolha no link, a IA é deduzida pelo formato da chave', () => {
   assert.equal(lerAjustes('#k=AIzaSyAbc123').ia, 'gemini');
   assert.equal(lerAjustes('#k=sk-ant-abc').ia, 'anthropic');
+});
+
+test('diagnóstico vem desligado e liga com d=1', () => {
+  assert.equal(AJUSTES_PADRAO.diag, false);
+  assert.equal(lerAjustes('#d=1').diag, true);
+  assert.equal(lerAjustes('#d=0').diag, false);
 });

@@ -92,13 +92,20 @@ Edite `site/js/personagens.js`: cada personagem tem `nick`, `cor` e `estilo`
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (86 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (89 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O
   formato dos avisos do Moblin foi tirado da documentação e do código-fonte dele.
 
 ## Se algo não funcionar
+
+Duas ferramentas ajudam a descobrir o problema, as duas na página de ajustes:
+
+- **Testar a chave**: faz um pedido de verdade à IA e diz se funcionou ou qual foi o erro.
+- **Mostrar diagnóstico na tela**: gere o link com essa opção marcada e o widget
+  passa a mostrar se achou o Moblin, se a fala está chegando e o que a IA
+  respondeu. Desligue antes da live.
 
 - **Aviso "modo demonstração"**: o link do widget está sem a chave.
 - **Aviso "chave de IA inválida"**: a chave foi recusada; gere outra e um link novo.
