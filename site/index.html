@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Chat IA</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: transparent;
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    font-size: clamp(15px, 4.6vw, 26px);
+    color: #fff;
+  }
+  #painel {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    padding: 0.4em;
+  }
+  #selo {
+    align-self: flex-start;
+    background: #7c3aed; color: #fff;
+    font-weight: 800; font-size: 0.72em; letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 0.25em 0.7em; border-radius: 999px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  }
+  #aviso {
+    align-self: flex-start; margin-top: 0.3em;
+    background: #b91c1c; color: #fff; font-size: 0.7em; font-weight: 600;
+    padding: 0.2em 0.6em; border-radius: 0.4em;
+  }
+  #aviso[hidden] { display: none; }
+  #lista {
+    flex: 1; min-height: 0; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    gap: 0.22em; margin: 0; padding: 0; list-style: none;
+  }
+  #lista li {
+    align-self: flex-start; max-width: 100%;
+    background: rgba(0, 0, 0, 0.55);
+    padding: 0.18em 0.5em; border-radius: 0.45em;
+    line-height: 1.25; overflow-wrap: anywhere;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    animation: entra 0.18s ease-out;
+  }
+  @keyframes entra { from { opacity: 0; transform: translateY(0.5em); } }
+  .etiqueta {
+    display: inline-block; vertical-align: 0.12em; margin-right: 0.35em;
+    background: #7c3aed; color: #fff;
+    font-size: 0.58em; font-weight: 800; letter-spacing: 0.05em;
+    padding: 0.08em 0.4em; border-radius: 0.3em; text-shadow: none;
+  }
+  .nick { font-weight: 700; }
+  li.real .nick { color: #e5e7eb; }
+  #teste {
+    display: flex; gap: 0.4em; margin-top: 0.4em;
+    font-size: 16px;
+  }
+  #teste[hidden] { display: none; }
+  #teste input {
+    flex: 1; min-width: 0; font: inherit; padding: 0.5em 0.7em;
+    border-radius: 0.5em; border: 1px solid #555; background: #1c1c22; color: #fff;
+  }
+  #teste button {
+    font: inherit; font-weight: 600; padding: 0.5em 0.9em;
+    border-radius: 0.5em; border: 0; background: #7c3aed; color: #fff; cursor: pointer;
+  }
+  body.teste { background: #2b2b33; }
+</style>
+</head>
+<body>
+<div id="painel">
+  <div id="selo">chat IA</div>
+  <div id="aviso" role="status" hidden></div>
+  <ul id="lista" aria-live="off"></ul>
+  <form id="teste" hidden>
+    <input id="fala" autocomplete="off" aria-label="Fala de teste"
+           placeholder="Modo de teste: digite o que você falaria na live">
+    <button type="submit">Falar</button>
+  </form>
+</div>
+
+<script type="module">
+import { lerAjustes } from './js/ajustes.js';
+import { criarGerador, criarGeradorDemo } from './js/gerador.js';
+import { criarTranscricao } from './js/transcricao.js';
+import { criarMotor } from './js/motor.js';
+import { tratarAvisoDoMoblin } from './js/widget.js';
+
+const MAX_NA_TELA = 25;
+const lista = document.getElementById('lista');
+const aviso = document.getElementById('aviso');
+
+const ajustes = lerAjustes(location.hash);
+// O Moblin injeta um objeto global `moblin` na página do widget.
+const noMoblin = typeof moblin !== 'undefined';
+const demo = !ajustes.chave;
+
+function mostrar(mensagem) {
+  const li = document.createElement('li');
+  if (mensagem.ia) {
+    const etiqueta = document.createElement('span');
+    etiqueta.className = 'etiqueta';
+    etiqueta.textContent = 'IA';
+    li.append(etiqueta);
+  } else {
+    li.className = 'real';
+  }
+  const nick = document.createElement('span');
+  nick.className = 'nick';
+  nick.textContent = mensagem.nick;
+  if (mensagem.ia) nick.style.color = mensagem.cor;
+  li.append(nick, document.createTextNode(`: ${mensagem.texto}`));
+  lista.append(li);
+  while (lista.children.length > MAX_NA_TELA) lista.firstElementChild.remove();
+}
+
+function avisar(texto) {
+  aviso.textContent = texto;
+  aviso.hidden = false;
+}
+
+const transcricao = criarTranscricao();
+const motor = criarMotor({
+  gerador: demo ? criarGeradorDemo() : criarGerador({ chave: ajustes.chave }),
+  transcricao,
+  ajustes,
+  aoEmitir: mostrar,
+  aoErroDeChave: () => avisar('chave de IA inválida — confira o link do widget'),
+  // Sem chave, o chat se mexe sozinho para dar para ver o visual.
+  ociosoMs: demo ? 5000 : 45000,
+});
+
+if (demo) avisar('modo demonstração — sem chave de IA no link');
+
+if (noMoblin) {
+  moblin.onmessage = (dados) => {
+    tratarAvisoDoMoblin(dados, {
+      transcricao,
+      chatReal: ajustes.chatReal,
+      aoReal: (real) => { motor.registrarReal(real); mostrar(real); },
+    });
+  };
+  moblin.subscribe({ speechToText: {} });
+  if (ajustes.chatReal) moblin.subscribe({ chat: {} });
+} else {
+  // Navegador comum: caixa para digitar a "fala" e testar sem o Moblin.
+  document.body.classList.add('teste');
+  const form = document.getElementById('teste');
+  const campo = document.getElementById('fala');
+  form.hidden = false;
+  form.addEventListener('submit', (evento) => {
+    evento.preventDefault();
+    const texto = campo.value.trim();
+    if (!texto) return;
+    transcricao.limpar();
+    transcricao.receber(0, texto);
+    campo.value = '';
+    motor.ciclo();
+  });
+}
+
+motor.iniciar();
+// Trocar os ajustes no link recarrega o widget com eles.
+addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>
