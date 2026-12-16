@@ -9,8 +9,8 @@
 //  Se deixar vazio, volta para o padrão: o aviso de IA nunca some.
 // ─────────────────────────────────────────────────────────────────────────
 
-export const ETIQUETA = 'IA';
-export const SELO = 'chat IA';
+export const ETIQUETA = '';
+export const SELO = 'kick';
 
 // Devolve o texto escolhido, ou o padrão se estiver vazio; corta se for longo demais.
 export function rotulo(valor, padrao, maximo) {
