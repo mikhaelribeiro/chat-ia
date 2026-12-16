@@ -20,7 +20,7 @@
   p { margin: 0 0 12px; color: #b9b9c6; }
   label { display: block; font-weight: 600; margin: 16px 0 6px; }
   .dica { font-weight: 400; color: #9a9aa8; font-size: 0.88rem; display: block; }
-  input[type=password], input[type=text], textarea {
+  input[type=password], input[type=text], textarea, select {
     width: 100%; font: inherit; padding: 10px 12px;
     border-radius: 8px; border: 1px solid #44444f; background: #1f1f27; color: #fff;
   }
@@ -54,10 +54,19 @@
     <p>Preencha, copie o link gerado e cole no widget de navegador do Moblin. Nada daqui é enviado para lugar nenhum: os ajustes ficam só dentro do link.</p>
 
     <form id="form" class="caixa" autocomplete="off">
-      <label for="chave">Chave da API da Anthropic
+      <label for="ia">Qual IA
+        <span class="dica">Ao colar a chave, a opção certa é escolhida sozinha.</span>
+      </label>
+      <select id="ia">
+        <option value="anthropic">Anthropic (Claude) — paga, chave começa com sk-ant-</option>
+        <option value="gemini">Google Gemini — tem faixa gratuita, chave começa com AIza</option>
+      </select>
+      <p id="notaIa" class="dica" style="margin:8px 0 0"></p>
+
+      <label for="chave">Chave da API
         <span class="dica">Sem chave, o chat roda em modo demonstração com frases prontas.</span>
       </label>
-      <input id="chave" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
+      <input id="chave" type="password" autocomplete="off" spellcheck="false" placeholder="cole a chave aqui">
 
       <label for="velocidade">Velocidade do chat</label>
       <div class="faixa">
@@ -91,7 +100,7 @@
     </div>
 
     <div class="caixa alerta" style="margin-top:16px">
-      <p><strong>O link contém a sua chave.</strong> Não mostre a tela de configurações do Moblin na live nem mande o link para ninguém. Crie uma chave só para isso, com limite de gasto baixo; se vazar, apague a chave no painel da Anthropic e gere outra.</p>
+      <p><strong>O link contém a sua chave.</strong> Não mostre a tela de configurações do Moblin na live nem mande o link para ninguém. Crie uma chave só para isso, com limite de gasto baixo; se vazar, apague a chave no painel de quem a emitiu (Anthropic ou Google) e gere outra.</p>
     </div>
   </section>
 
@@ -103,7 +112,7 @@
 </main>
 
 <script type="module">
-import { lerAjustes, montarFragmento } from './js/ajustes.js';
+import { lerAjustes, montarFragmento, iaPelaChave } from './js/ajustes.js';
 import { INTERVALOS_S } from './js/motor.js';
 
 const $ = (id) => document.getElementById(id);
@@ -113,6 +122,7 @@ const linhas = (texto) => texto.split('\n').map((l) => l.trim()).filter(Boolean)
 // Permite reabrir esta página com um link antigo colado depois do # para editar.
 const inicial = lerAjustes(location.hash);
 $('chave').value = inicial.chave;
+$('ia').value = inicial.ia;
 $('velocidade').value = inicial.velocidade;
 $('zoeira').value = inicial.zoeira;
 $('proibidas').value = inicial.proibidas.join('\n');
@@ -123,6 +133,7 @@ history.replaceState(null, '', location.pathname);   // tira a chave da barra de
 function ler() {
   return {
     chave: $('chave').value.trim(),
+    ia: $('ia').value,
     velocidade: Number($('velocidade').value),
     zoeira: Number($('zoeira').value),
     proibidas: linhas($('proibidas').value),
@@ -137,6 +148,9 @@ function atualizar() {
   const ajustes = ler();
   $('velocidadeTexto').textContent = `a cada ${INTERVALOS_S[ajustes.velocidade - 1]} s`;
   $('zoeiraTexto').textContent = ZOEIRA[ajustes.zoeira - 1];
+  $('notaIa').textContent = ajustes.ia === 'gemini'
+    ? 'Na faixa gratuita do Gemini há limite de pedidos por minuto e por dia (use velocidade baixa), e o Google pode usar o que é enviado para melhorar os produtos dele.'
+    : 'A API da Anthropic é pré-paga e separada da assinatura do Claude.';
   const base = new URL('index.html', location.href);
   base.hash = montarFragmento(ajustes);
   linkReal = base.href;
@@ -148,6 +162,11 @@ function atualizar() {
   $('copiado').textContent = '';
 }
 
+// Ao digitar ou colar a chave, escolhe a IA pelo formato dela.
+$('chave').addEventListener('input', () => {
+  const chave = $('chave').value.trim();
+  if (/^(AIza|sk-ant-)/.test(chave)) $('ia').value = iaPelaChave(chave);
+});
 $('form').addEventListener('input', atualizar);
 $('form').addEventListener('submit', (e) => e.preventDefault());
 $('copiar').addEventListener('click', async () => {

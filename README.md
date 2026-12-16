@@ -9,7 +9,7 @@ Nada aqui escreve no chat da Kick.
 ## Como funciona
 
 1. O Moblin transcreve a sua fala e entrega o texto para a página do widget.
-2. De tempos em tempos a página manda a fala recente para a IA (Claude Haiku 5.5)
+2. De tempos em tempos a página manda a fala recente para a IA (Anthropic ou Gemini)
    e recebe de 1 a 4 mensagens curtas dos personagens.
 3. Cada mensagem passa pelo filtro (palavras proibidas, links, tamanho) e aparece no chat.
 
@@ -28,9 +28,18 @@ Depois de publicar você terá duas páginas:
 
 ## 2. Criar a chave da IA
 
-No painel da Anthropic (console.anthropic.com), crie uma chave de API **só para
-isso** e defina um limite de gasto mensal baixo. O uso esperado é de poucos
-centavos de dólar por hora de live.
+O chat funciona com uma de duas IAs. A página de ajustes reconhece qual é pela
+chave que você colar.
+
+**Anthropic (Claude Haiku 5.5)** — paga. Em console.anthropic.com, adicione
+créditos (é pré-pago e separado da assinatura do Claude), crie uma chave de API
+**só para isso** (começa com `sk-ant-`) e defina um limite de gasto mensal baixo.
+
+**Google Gemini (Gemini 4 Hydrogen)** — tem faixa gratuita. Em
+aistudio.google.com, crie uma chave de API (começa com `AIza`). Na faixa
+gratuita há limite de pedidos por minuto e por dia: se o chat parar com o aviso
+"IA sem resposta", diminua a velocidade. Nessa faixa o Google pode usar o que é
+enviado (sua fala e o chat) para melhorar os produtos dele.
 
 ## 3. Gerar o link
 
@@ -38,8 +47,8 @@ Abra `ajustes.html`, cole a chave, escolha velocidade, nível de zoeira,
 palavras e assuntos proibidos, e clique em **Copiar link**.
 
 O link contém a sua chave. Não mostre a tela de configurações do Moblin na
-live e não mande o link para ninguém. Se vazar, apague a chave no painel da
-Anthropic e gere outra.
+live e não mande o link para ninguém. Se vazar, apague a chave no painel de quem
+a emitiu e gere outra.
 
 Para mudar um ajuste depois, gere um link novo e troque no widget.
 
@@ -83,7 +92,7 @@ Edite `site/js/personagens.js`: cada personagem tem `nick`, `cor` e `estilo`
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (79 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (86 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O

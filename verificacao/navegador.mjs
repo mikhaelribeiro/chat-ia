@@ -117,6 +117,42 @@ const navegador = await chromium.launch();
   await page.close();
 }
 
+// (c2) Gemini: pedido vai para o Google, no formato dele
+{
+  const page = await navegador.newPage({ viewport: { width: 420, height: 640 } });
+  const erros = [];
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await page.addInitScript(moblinFalso);
+  const pedidos = [];
+  let anthropic = 0;
+  await page.route('https://api.anthropic.com/**', (rota) => { anthropic++; return rota.abort(); });
+  await page.route('https://generativelanguage.googleapis.com/**', async (rota) => {
+    const req = rota.request();
+    if (req.method() === 'OPTIONS') {
+      return rota.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST' } });
+    }
+    pedidos.push({ url: req.url(), cabecalhos: req.headers(), corpo: JSON.parse(req.postData()) });
+    await rota.fulfill({
+      status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify([
+        { nick: 'luazinha_22', texto: 'boa demais essa live' },
+      ]) }] } }] }),
+    });
+  });
+  await page.goto(`${BASE}/index.html#k=AIzaChaveDeTeste123&v=5`);
+  await page.waitForFunction(() => globalThis.moblin.onmessage !== null);
+  await page.evaluate(() => moblin.onmessage({ speechToText: { position: 0, text: 'testando o gemini' } }));
+  await page.waitForSelector('#lista li', { timeout: 20000 });
+  const lista = await itens(page);
+  conferir(lista[0].ia && lista[0].texto.includes('boa demais essa live'), 'Gemini: mensagem aparece com etiqueta IA');
+  conferir(pedidos.length === 1 && anthropic === 0, 'Gemini: chave AIza manda o pedido só para o Google');
+  conferir(pedidos[0].url.endsWith('/models/gemini-4-hydrogen:generateContent'), 'Gemini: endereço e modelo');
+  conferir(pedidos[0].cabecalhos['x-goog-api-key'] === 'AIzaChaveDeTeste123', 'Gemini: chave no cabeçalho');
+  conferir(pedidos[0].corpo.contents[0].parts[0].text.includes('testando o gemini'), 'Gemini: fala no pedido');
+  conferir(erros.length === 0, `Gemini: sem erros ${erros.join(' | ')}`);
+  await page.close();
+}
+
 // (d) página de ajustes
 {
   const ctx = await navegador.newContext({ viewport: { width: 1100, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -124,7 +160,10 @@ const navegador = await chromium.launch();
   const erros = [];
   page.on('pageerror', (e) => erros.push(String(e)));
   await page.goto(`${BASE}/ajustes.html`);
+  await page.fill('#chave', 'AIzaQualquer');
+  conferir(await page.inputValue('#ia') === 'gemini', 'ajustes: chave AIza escolhe o Gemini sozinha');
   await page.fill('#chave', CHAVE);
+  conferir(await page.inputValue('#ia') === 'anthropic', 'ajustes: chave sk-ant- escolhe a Anthropic sozinha');
   await page.fill('#velocidade', '5');
   await page.fill('#zoeira', '2');
   await page.fill('#proibidas', 'palavrão\na,b\n\n  x&y  ');
@@ -138,7 +177,7 @@ const navegador = await chromium.launch();
     return lerAjustes(new URL(l).hash);
   }, link);
   conferir(JSON.stringify(lido) === JSON.stringify({ chave: CHAVE, velocidade: 5, zoeira: 2,
-    proibidas: ['palavrão', 'a,b', 'x&y'], assuntos: ['política'], chatReal: false }), 'ajustes: link copiado guarda tudo');
+    proibidas: ['palavrão', 'a,b', 'x&y'], assuntos: ['política'], chatReal: false, ia: 'anthropic' }), 'ajustes: link copiado guarda tudo');
   conferir(new URL(link).pathname.endsWith('/index.html'), 'ajustes: link aponta para o widget');
   const quadro = page.frameLocator('#previa');
   await quadro.locator('#lista li').first().waitFor({ timeout: 15000 });

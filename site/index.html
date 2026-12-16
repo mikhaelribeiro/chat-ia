@@ -127,7 +127,7 @@ function avisar(texto) {
 
 const transcricao = criarTranscricao();
 const motor = criarMotor({
-  gerador: demo ? criarGeradorDemo() : criarGerador({ chave: ajustes.chave }),
+  gerador: demo ? criarGeradorDemo() : criarGerador({ chave: ajustes.chave, ia: ajustes.ia }),
   transcricao,
   ajustes,
   aoEmitir: mostrar,

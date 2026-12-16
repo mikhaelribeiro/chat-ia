@@ -9,7 +9,7 @@ test('fragmento vazio dá o padrão', () => {
 });
 test('ida e volta preserva tudo, com acento, vírgula e & nas listas', () => {
   const x = { chave: 'sk-ant-abc+/=123', velocidade: 5, zoeira: 1,
-    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false };
+    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false, ia: 'gemini' };
   assert.deepEqual(lerAjustes('#' + montarFragmento(x)), x);
 });
 test('limita velocidade e zoeira a 1..5', () => {
@@ -37,4 +37,15 @@ test('há 10 personagens com nicks únicos e cor', () => {
     assert.ok(p.estilo.length > 10);
   }
   assert.ok(FRASES_DEMO.length >= 10);
+});
+
+test('a IA padrão é a Anthropic e o link pode escolher o Gemini', () => {
+  assert.equal(AJUSTES_PADRAO.ia, 'anthropic');
+  assert.equal(lerAjustes('#i=g').ia, 'gemini');
+  assert.equal(lerAjustes('#i=a&k=AIzaXYZ').ia, 'anthropic');
+  assert.equal(lerAjustes('#i=qualquer').ia, 'anthropic');
+});
+test('sem escolha no link, a IA é deduzida pelo formato da chave', () => {
+  assert.equal(lerAjustes('#k=AIzaSyAbc123').ia, 'gemini');
+  assert.equal(lerAjustes('#k=sk-ant-abc').ia, 'anthropic');
 });

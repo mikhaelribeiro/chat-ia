@@ -1,11 +1,13 @@
-// Gera as mensagens do chat IA: monta o pedido, chama a API da Anthropic
-// direto do navegador e valida o que voltou antes de qualquer coisa ir ao ar.
+// Gera as mensagens do chat IA: monta o pedido, chama a IA escolhida (Anthropic
+// ou Gemini) direto do navegador e valida o que voltou antes de qualquer coisa ir ao ar.
 
 import { passaNoFiltro } from './filtro.js';
 import { PERSONAGENS, FRASES_DEMO } from './personagens.js';
 
 export const MODELO = 'claude-haiku-5-5';
 const URL_API = 'https://api.anthropic.com/v1/messages';
+export const MODELO_GEMINI = 'gemini-4-hydrogen';
+const URL_GEMINI = `https://generativelanguage.googleapis.com/v1beta/models/${MODELO_GEMINI}:generateContent`;
 const MAX_MENSAGENS = 4;
 const MAX_CARACTERES = 140;
 const TEM_LINK = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|br|io|gg|tv|me|ly|xyz|app|live|link|site|online)\b)/i;
@@ -107,38 +109,78 @@ function comLimite(promessa, ms, aoEstourar) {
   return Promise.race([promessa, limite]).finally(() => clearTimeout(id));
 }
 
-export function criarGerador({ chave, buscar = (...a) => fetch(...a), limiteMs = 10000 }) {
-  async function pedir(corpo, sinal) {
-    const resposta = await buscar(URL_API, {
-      method: 'POST',
-      signal: sinal,
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': chave,
-        'anthropic-version': '2026-10-21',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify(corpo),
-    });
-    if (resposta.status === 401 || resposta.status === 403) throw new ErroDeChave(resposta.status);
-    if (!resposta.ok) throw new ErroDeApi(`status ${resposta.status}`);
-    return resposta.json();
+// Cada IA tem seu formato de pedido e de resposta. Cada função devolve o texto
+// que a IA escreveu, ou null quando ela se recusou a responder.
+
+async function pedirAnthropic({ chave, buscar, sinal, system, user }) {
+  const resposta = await buscar(URL_API, {
+    method: 'POST',
+    signal: sinal,
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': chave,
+      'anthropic-version': '2026-10-21',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model: MODELO,
+      max_tokens: 400,
+      thinking: { type: 'disabled' },
+      system,
+      messages: [{ role: 'user', content: user }],
+    }),
+  });
+  if (resposta.status === 401 || resposta.status === 403) throw new ErroDeChave(resposta.status);
+  if (!resposta.ok) throw new ErroDeApi(`status ${resposta.status}`);
+  const dados = await resposta.json();
+  if (dados?.stop_reason === 'refusal') return null;
+  if (!Array.isArray(dados?.content)) throw new ErroDeApi('resposta sem conteúdo');
+  return dados.content.filter((b) => b?.type === 'text').map((b) => b.text).join('');
+}
+
+async function pedirGemini({ chave, buscar, sinal, system, user }) {
+  const resposta = await buscar(URL_GEMINI, {
+    method: 'POST',
+    signal: sinal,
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': chave },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      // Folga no limite: o raciocínio interno do modelo também conta como saída.
+      generationConfig: { maxOutputTokens: 2000, responseMimeType: 'application/json' },
+    }),
+  });
+  if (resposta.status === 401 || resposta.status === 403) throw new ErroDeChave(resposta.status);
+  if (!resposta.ok) {
+    // O Google responde 400 (e não 401) quando a chave é inválida.
+    let detalhe = '';
+    try {
+      detalhe = JSON.stringify(await resposta.json());
+    } catch { /* corpo ilegível: trata como falha comum */ }
+    if (resposta.status === 400 && /API_KEY_INVALID|API key not valid/i.test(detalhe)) {
+      throw new ErroDeChave(400);
+    }
+    throw new ErroDeApi(`status ${resposta.status}`);
   }
+  const dados = await resposta.json();
+  if (dados?.promptFeedback?.blockReason) return null;
+  if (!Array.isArray(dados?.candidates)) throw new ErroDeApi('resposta sem conteúdo');
+  const partes = dados.candidates[0]?.content?.parts;
+  if (!Array.isArray(partes)) return null;
+  return partes.filter((p) => typeof p?.text === 'string' && !p.thought).map((p) => p.text).join('');
+}
+
+export function criarGerador({ chave, ia = 'anthropic', buscar = (...a) => fetch(...a), limiteMs = 10000 }) {
+  const pedir = ia === 'gemini' ? pedirGemini : pedirAnthropic;
 
   async function gerar({ fala, antes, historico, ajustes, ocioso }) {
     const { system, user } = montarPrompt({ fala, antes, historico, ajustes, ocioso });
     const controle = new AbortController();
-    let dados;
+    let texto;
     try {
       // O limite cobre o pedido inteiro, inclusive a leitura do corpo da resposta.
-      dados = await comLimite(
-        pedir({
-          model: MODELO,
-          max_tokens: 400,
-          thinking: { type: 'disabled' },
-          system,
-          messages: [{ role: 'user', content: user }],
-        }, controle.signal),
+      texto = await comLimite(
+        pedir({ chave, buscar, sinal: controle.signal, system, user }),
         limiteMs,
         () => controle.abort(),
       );
@@ -146,10 +188,7 @@ export function criarGerador({ chave, buscar = (...a) => fetch(...a), limiteMs =
       if (erro instanceof ErroDeChave || erro instanceof ErroDeApi) throw erro;
       throw new ErroDeApi(erro?.name === 'SyntaxError' ? 'resposta ilegível' : 'sem resposta');
     }
-    if (dados?.stop_reason === 'refusal') return [];
-    if (!Array.isArray(dados?.content)) throw new ErroDeApi('resposta sem conteúdo');
-    const texto = dados.content.filter((b) => b?.type === 'text').map((b) => b.text).join('');
-    return validarResposta(texto, ajustes);
+    return texto === null ? [] : validarResposta(texto, ajustes);
   }
   return { gerar };
 }

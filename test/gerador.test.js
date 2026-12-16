@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  montarPrompt, validarResposta, criarGerador, criarGeradorDemo, ErroDeChave, ErroDeApi, MODELO,
+  montarPrompt, validarResposta, criarGerador, criarGeradorDemo, ErroDeChave, ErroDeApi, MODELO, MODELO_GEMINI,
 } from '../site/js/gerador.js';
 import { PERSONAGENS } from '../site/js/personagens.js';
 import { AJUSTES_PADRAO } from '../site/js/ajustes.js';
@@ -163,4 +163,54 @@ test('montarPrompt: inclui o que foi dito antes como contexto, separado da fala 
   const { user } = montarPrompt({ fala: 'tá lotado', antes: 'cheguei na praia', historico: [], ajustes: A, ocioso: false });
   assert.ok(user.indexOf('cheguei na praia') < user.indexOf('tá lotado'));
   assert.ok(user.includes('<antes>'));
+});
+
+// Gemini
+const geminiOk = (texto, extra = {}) => ({
+  ok: true, status: 200,
+  json: async () => ({ candidates: [{ content: { parts: [{ text: texto }] }, finishReason: 'STOP' }], ...extra }),
+});
+test('Gemini: chama generateContent com a chave no cabeçalho e o pedido no formato do Google', async () => {
+  let visto;
+  const buscar = async (url, opc) => { visto = { url, opc }; return geminiOk(json([{ nick: P0.nick, texto: 'oi' }])); };
+  const r = await criarGerador({ chave: 'AIzaTeste', ia: 'gemini', buscar }).gerar(pedido);
+  assert.deepEqual(r.map((m) => m.texto), ['oi']);
+  assert.equal(MODELO_GEMINI, 'gemini-4-hydrogen');
+  assert.equal(visto.url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent');
+  assert.ok(!visto.url.includes('AIzaTeste'));
+  assert.equal(visto.opc.headers['x-goog-api-key'], 'AIzaTeste');
+  assert.equal(visto.opc.headers['x-api-key'], undefined);
+  const corpo = JSON.parse(visto.opc.body);
+  assert.ok(corpo.system_instruction.parts[0].text.includes(P0.nick));
+  assert.equal(corpo.contents[0].role, 'user');
+  assert.ok(corpo.contents[0].parts[0].text.includes('oi chat'));
+  assert.equal(corpo.generationConfig.responseMimeType, 'application/json');
+});
+test('Gemini: chave recusada (400 de chave inválida, 401, 403) vira ErroDeChave', async () => {
+  const invalida = async () => ({ ok: false, status: 400, json: async () => ({
+    error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT',
+      details: [{ reason: 'API_KEY_INVALID' }] } }) });
+  await assert.rejects(criarGerador({ chave: 'k', ia: 'gemini', buscar: invalida }).gerar(pedido), ErroDeChave);
+  for (const status of [401, 403]) {
+    const buscar = async () => ({ ok: false, status, json: async () => ({}) });
+    await assert.rejects(criarGerador({ chave: 'k', ia: 'gemini', buscar }).gerar(pedido), ErroDeChave);
+  }
+});
+test('Gemini: outro erro 400, limite da faixa gratuita (429) e 500 viram ErroDeApi', async () => {
+  for (const status of [400, 429, 500]) {
+    const buscar = async () => ({ ok: false, status, json: async () => ({ error: { message: 'x' } }) });
+    await assert.rejects(criarGerador({ chave: 'k', ia: 'gemini', buscar }).gerar(pedido), ErroDeApi);
+  }
+});
+test('Gemini: pedido bloqueado ou sem candidatos devolve [] sem contar como falha', async () => {
+  const bloqueado = async () => ({ ok: true, status: 200, json: async () => ({ promptFeedback: { blockReason: 'SAFETY' } }) });
+  assert.deepEqual(await criarGerador({ chave: 'k', ia: 'gemini', buscar: bloqueado }).gerar(pedido), []);
+  const semTexto = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ finishReason: 'SAFETY' }] }) });
+  assert.deepEqual(await criarGerador({ chave: 'k', ia: 'gemini', buscar: semTexto }).gerar(pedido), []);
+});
+test('Gemini: corpo inesperado vira ErroDeApi e o tempo limite também vale', async () => {
+  const torto = async () => ({ ok: true, status: 200, json: async () => ({ outra: 'coisa' }) });
+  await assert.rejects(criarGerador({ chave: 'k', ia: 'gemini', buscar: torto }).gerar(pedido), ErroDeApi);
+  const lento = () => new Promise(() => {});
+  await assert.rejects(criarGerador({ chave: 'k', ia: 'gemini', buscar: lento, limiteMs: 20 }).gerar(pedido), ErroDeApi);
 });
