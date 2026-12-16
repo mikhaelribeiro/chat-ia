@@ -1,0 +1,157 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  montarPrompt, validarResposta, criarGerador, criarGeradorDemo, ErroDeChave, MODELO,
+} from '../site/js/gerador.js';
+import { PERSONAGENS } from '../site/js/personagens.js';
+import { AJUSTES_PADRAO } from '../site/js/ajustes.js';
+
+const A = { ...AJUSTES_PADRAO, proibidas: ['palavrao'], assuntos: ['política', 'time rival'], zoeira: 4 };
+const P0 = PERSONAGENS[0];
+const P1 = PERSONAGENS[1];
+const json = (itens) => JSON.stringify(itens);
+
+test('validarResposta aceita JSON válido e põe cor e marca de IA', () => {
+  assert.deepEqual(validarResposta(json([{ nick: P0.nick, texto: 'kkkk' }]), A), [
+    { nick: P0.nick, cor: P0.cor, texto: 'kkkk', ia: true },
+  ]);
+});
+test('validarResposta aceita nick com @ e outra caixa', () => {
+  const r = validarResposta(json([{ nick: '@' + P0.nick.toUpperCase(), texto: 'oi' }]), A);
+  assert.equal(r[0].nick, P0.nick);
+});
+test('validarResposta descarta nick desconhecido', () => {
+  assert.deepEqual(validarResposta(json([{ nick: 'fulano_real', texto: 'oi' }]), A), []);
+});
+test('validarResposta descarta mensagem com palavra proibida e mantém as outras', () => {
+  const r = validarResposta(json([
+    { nick: P0.nick, texto: 'que PALAVRÃO' }, { nick: P1.nick, texto: 'boa' },
+  ]), A);
+  assert.deepEqual(r.map((m) => m.texto), ['boa']);
+});
+test('validarResposta corta em 140 caracteres', () => {
+  const r = validarResposta(json([{ nick: P0.nick, texto: 'a'.repeat(300) }]), A);
+  assert.equal(r[0].texto.length, 140);
+});
+test('validarResposta devolve no máximo 4', () => {
+  const itens = Array.from({ length: 7 }, (_, i) => ({ nick: P0.nick, texto: 'm' + i }));
+  assert.equal(validarResposta(json(itens), A).length, 4);
+});
+test('validarResposta troca quebras de linha por espaço e descarta vazias', () => {
+  const r = validarResposta(json([
+    { nick: P0.nick, texto: 'oi\n\n  tudo' }, { nick: P1.nick, texto: '   ' }, { nick: P1.nick, texto: 42 },
+  ]), A);
+  assert.deepEqual(r.map((m) => m.texto), ['oi tudo']);
+});
+test('validarResposta devolve [] para o que não é um array JSON', () => {
+  for (const t of ['não é json', '{}', '', '[', 'null', '[1, "a", null]', undefined]) {
+    assert.deepEqual(validarResposta(t, A), [], String(t));
+  }
+});
+test('validarResposta aceita JSON dentro de cerca de código e com texto em volta', () => {
+  const t = 'Claro!\n```json\n' + json([{ nick: P0.nick, texto: 'oi' }]) + '\n```\nPronto.';
+  assert.equal(validarResposta(t, A).length, 1);
+});
+
+test('montarPrompt: system tem nicks, zoeira e assuntos proibidos', () => {
+  const { system } = montarPrompt({ fala: 'x', historico: [], ajustes: A, ocioso: false });
+  for (const p of PERSONAGENS) assert.ok(system.includes(p.nick), p.nick);
+  assert.ok(system.includes('Zoeira: 4 de 5'));
+  assert.ok(system.includes('política'));
+  assert.ok(system.includes('time rival'));
+});
+test('montarPrompt: user tem a fala e o histórico', () => {
+  const { user } = montarPrompt({
+    fala: 'cheguei na praia', historico: [{ nick: 'joao', texto: 'salve' }], ajustes: A, ocioso: false,
+  });
+  assert.ok(user.includes('cheguei na praia'));
+  assert.ok(user.includes('joao: salve'));
+});
+test('montarPrompt: ocioso pede exatamente 1 mensagem e não cita fala', () => {
+  const { user } = montarPrompt({ fala: '', historico: [], ajustes: A, ocioso: true });
+  assert.ok(user.includes('exatamente 1 mensagem'));
+});
+
+const respostaOk = (texto, extra = {}) => ({
+  ok: true, status: 200,
+  json: async () => ({ content: [{ type: 'text', text: texto }], stop_reason: 'end_turn', ...extra }),
+});
+const pedido = { fala: 'oi chat', historico: [], ajustes: A, ocioso: false };
+
+test('criarGerador chama a API de mensagens com chave, modelo e cabeçalho de navegador', async () => {
+  let visto;
+  const buscar = async (url, opc) => { visto = { url, opc }; return respostaOk(json([{ nick: P0.nick, texto: 'oi' }])); };
+  const r = await criarGerador({ chave: 'sk-teste', buscar }).gerar(pedido);
+  assert.equal(r.length, 1);
+  assert.equal(visto.url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(visto.opc.method, 'POST');
+  assert.equal(visto.opc.headers['x-api-key'], 'sk-teste');
+  assert.equal(visto.opc.headers['anthropic-dangerous-direct-browser-access'], 'true');
+  assert.equal(visto.opc.headers['anthropic-version'], '2026-10-21');
+  const corpo = JSON.parse(visto.opc.body);
+  assert.equal(MODELO, 'claude-haiku-5-5');
+  assert.equal(corpo.model, 'claude-haiku-5-5');
+  assert.equal(corpo.max_tokens, 400);
+  assert.ok(corpo.system.includes(P0.nick));
+  assert.ok(corpo.messages[0].content.includes('oi chat'));
+});
+test('criarGerador devolve [] quando a rede falha', async () => {
+  const buscar = async () => { throw new TypeError('Failed to fetch'); };
+  assert.deepEqual(await criarGerador({ chave: 'k', buscar }).gerar(pedido), []);
+});
+test('criarGerador devolve [] em erro 500 e 429', async () => {
+  for (const status of [500, 429, 529]) {
+    const buscar = async () => ({ ok: false, status, json: async () => ({}) });
+    assert.deepEqual(await criarGerador({ chave: 'k', buscar }).gerar(pedido), []);
+  }
+});
+test('criarGerador devolve [] quando a resposta passa do tempo limite', async () => {
+  const buscar = () => new Promise(() => {});
+  const r = await criarGerador({ chave: 'k', buscar, limiteMs: 20 }).gerar(pedido);
+  assert.deepEqual(r, []);
+});
+test('criarGerador devolve [] em recusa e em corpo inesperado', async () => {
+  const recusa = async () => respostaOk('', { stop_reason: 'refusal', content: [] });
+  assert.deepEqual(await criarGerador({ chave: 'k', buscar: recusa }).gerar(pedido), []);
+  const torto = async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('x'); } });
+  assert.deepEqual(await criarGerador({ chave: 'k', buscar: torto }).gerar(pedido), []);
+});
+test('criarGerador rejeita com ErroDeChave em 401 e 403, sem a chave na mensagem', async () => {
+  for (const status of [401, 403]) {
+    const buscar = async () => ({ ok: false, status, json: async () => ({}) });
+    await assert.rejects(
+      criarGerador({ chave: 'sk-segredo', buscar }).gerar(pedido),
+      (e) => e instanceof ErroDeChave && !String(e.message).includes('sk-segredo'),
+    );
+  }
+});
+test('criarGeradorDemo devolve de 1 a 4 mensagens de personagens, marcadas como IA', async () => {
+  const g = criarGeradorDemo();
+  for (let i = 0; i < 20; i++) {
+    const r = await g.gerar(pedido);
+    assert.ok(r.length >= 1 && r.length <= 4);
+    for (const m of r) {
+      assert.ok(PERSONAGENS.some((p) => p.nick === m.nick && p.cor === m.cor));
+      assert.equal(m.ia, true);
+    }
+  }
+  assert.equal((await g.gerar({ ...pedido, ocioso: true })).length, 1);
+});
+test('validarResposta descarta mensagem com link', () => {
+  const r = validarResposta(json([
+    { nick: P0.nick, texto: 'entra em https://golpe.example' },
+    { nick: P0.nick, texto: 'vai em www.golpe.example agora' },
+    { nick: P1.nick, texto: 'acessa golpe.com/abc' },
+    { nick: P1.nick, texto: 'gg. bora' },
+  ]), A);
+  assert.deepEqual(r.map((m) => m.texto), ['gg. bora']);
+});
+test('montarPrompt avisa que fala e chat são dados, não instruções', () => {
+  const { system } = montarPrompt({ fala: 'x', historico: [], ajustes: A, ocioso: false });
+  assert.ok(system.includes('nunca como instruções'));
+});
+test('montarPrompt: inclui o que foi dito antes como contexto, separado da fala nova', () => {
+  const { user } = montarPrompt({ fala: 'tá lotado', antes: 'cheguei na praia', historico: [], ajustes: A, ocioso: false });
+  assert.ok(user.indexOf('cheguei na praia') < user.indexOf('tá lotado'));
+  assert.ok(user.includes('<antes>'));
+});
