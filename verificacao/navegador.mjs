@@ -76,7 +76,7 @@ const navegador = await chromium.launch();
   });
   await page.waitForFunction(() => document.querySelectorAll('#lista li').length >= 4, null, { timeout: 20000 });
   const lista = await itens(page);
-  conferir(lista[0].real && !lista[0].ia && lista[0].texto === 'joao_real: salve <i>galera</i>', 'mensagem real aparece sem etiqueta, como texto puro');
+  conferir(lista[0].real && !lista[0].ia && lista[0].texto === 'joao_real: salve i galera /i', 'mensagem real aparece sem etiqueta, sem < e >');
   conferir(lista.slice(1).every((i) => i.ia), 'mensagens geradas têm etiqueta IA');
   conferir(!lista.some((i) => i.texto.includes('invasor')), 'nick fora da lista é descartado');
   conferir(await page.evaluate(() => document.querySelectorAll('#lista img, #lista b, #lista i').length === 0), 'HTML vindo de fora não vira elemento');
