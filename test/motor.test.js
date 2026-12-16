@@ -46,7 +46,7 @@ test('fala nova: o gerador recebe a fala e as mensagens saem em ordem, espaçada
   assert.equal(t.chamadas[0].ocioso, false);
   assert.deepEqual(t.emitidas.map((m) => m.texto), ['a', 'b', 'c']);
   assert.equal(t.esperas.length, 2);                       // entre as mensagens
-  for (const ms of t.esperas) assert.ok(ms >= 600 && ms <= 2500);
+  for (const ms of t.esperas) assert.ok(ms >= 300 && ms <= 2500, String(ms));
 });
 test('a segunda fala leva a anterior como contexto', async () => {
   const t = montar();
@@ -173,4 +173,14 @@ test('eventos de diagnóstico: pedido, resposta e falha com o motivo', async () 
     ['pedido', { fala: 'de novo', ocioso: false }],
     ['falha', { motivo: 'status 429' }],
   ]);
+});
+
+test('com muitas mensagens o intervalo entre elas encolhe para caberem antes do próximo ciclo', async () => {
+  const muitas = Array.from({ length: 10 }, (_, i) => msg('m' + i));
+  const t = montar({ respostas: [muitas] });
+  t.transcricao.receber(0, 'oi');
+  await t.motor.ciclo();
+  assert.equal(t.emitidas.length, 10);
+  const total = t.esperas.reduce((a, b) => a + b, 0);
+  assert.ok(total <= 10_000 * 0.8, String(total));     // velocidade 3 = ciclo de 10 s
 });

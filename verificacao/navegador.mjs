@@ -166,6 +166,7 @@ const navegador = await chromium.launch();
   conferir(await page.inputValue('#ia') === 'anthropic', 'ajustes: chave sk-ant- escolhe a Anthropic sozinha');
   await page.fill('#velocidade', '5');
   await page.fill('#zoeira', '2');
+  await page.fill('#movimento', '4');
   await page.fill('#proibidas', 'palavrão\na,b\n\n  x&y  ');
   await page.fill('#assuntos', 'política');
   await page.uncheck('#chatReal');
@@ -177,7 +178,7 @@ const navegador = await chromium.launch();
     return lerAjustes(new URL(l).hash);
   }, link);
   conferir(JSON.stringify(lido) === JSON.stringify({ chave: CHAVE, velocidade: 5, zoeira: 2,
-    proibidas: ['palavrão', 'a,b', 'x&y'], assuntos: ['política'], chatReal: false, ia: 'anthropic', diag: false }), 'ajustes: link copiado guarda tudo');
+    proibidas: ['palavrão', 'a,b', 'x&y'], assuntos: ['política'], chatReal: false, ia: 'anthropic', diag: false, movimento: 4 }), 'ajustes: link copiado guarda tudo');
   conferir(new URL(link).pathname.endsWith('/index.html'), 'ajustes: link aponta para o widget');
   const quadro = page.frameLocator('#previa');
   await quadro.locator('#lista li').first().waitFor({ timeout: 15000 });

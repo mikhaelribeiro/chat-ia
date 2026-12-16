@@ -73,8 +73,12 @@ export function criarMotor({
         aoFalha(false);
       }
 
+      // Espalha as mensagens pelo tempo do ciclo, para o chat parecer contínuo
+      // e todas saírem antes do próximo pedido.
+      const cicloMs = (INTERVALOS_S[ajustes.velocidade - 1] ?? INTERVALOS_S[2]) * 1000;
+      const pausa = Math.min(1800, Math.max(350, (cicloMs * 0.7) / Math.max(1, mensagens.length)));
       for (let i = 0; i < mensagens.length; i++) {
-        if (i > 0) await esperar(600 + sorteio() * 1900);
+        if (i > 0) await esperar(pausa * (0.6 + sorteio() * 0.8));
         if (parado) break;
         lembrar(mensagens[i]);
         aoEmitir(mensagens[i]);

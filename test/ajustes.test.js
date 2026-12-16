@@ -9,7 +9,7 @@ test('fragmento vazio dá o padrão', () => {
 });
 test('ida e volta preserva tudo, com acento, vírgula e & nas listas', () => {
   const x = { chave: 'sk-ant-abc+/=123', velocidade: 5, zoeira: 1,
-    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false, ia: 'gemini', diag: true };
+    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false, ia: 'gemini', diag: true, movimento: 5 };
   assert.deepEqual(lerAjustes('#' + montarFragmento(x)), x);
 });
 test('limita velocidade e zoeira a 1..5', () => {
@@ -29,9 +29,9 @@ test('o padrão não é alterado por quem lê', () => {
   lerAjustes('').proibidas.push('x');
   assert.deepEqual(AJUSTES_PADRAO.proibidas, []);
 });
-test('há 10 personagens com nicks únicos e cor', () => {
-  assert.equal(PERSONAGENS.length, 10);
-  assert.equal(new Set(PERSONAGENS.map((p) => p.nick)).size, 10);
+test('há 20 personagens com nicks únicos e cor', () => {
+  assert.equal(PERSONAGENS.length, 20);
+  assert.equal(new Set(PERSONAGENS.map((p) => p.nick)).size, 20);
   for (const p of PERSONAGENS) {
     assert.match(p.cor, /^#[0-9a-f]{6}$/i);
     assert.ok(p.estilo.length > 10);
@@ -54,4 +54,11 @@ test('diagnóstico vem desligado e liga com d=1', () => {
   assert.equal(AJUSTES_PADRAO.diag, false);
   assert.equal(lerAjustes('#d=1').diag, true);
   assert.equal(lerAjustes('#d=0').diag, false);
+});
+
+test('movimento do chat: padrão 3, limitado a 1..5', () => {
+  assert.equal(AJUSTES_PADRAO.movimento, 3);
+  assert.equal(lerAjustes('#m=5').movimento, 5);
+  assert.equal(lerAjustes('#m=40').movimento, 5);
+  assert.equal(lerAjustes('#m=x').movimento, 3);
 });

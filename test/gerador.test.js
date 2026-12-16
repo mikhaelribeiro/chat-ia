@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  montarPrompt, validarResposta, criarGerador, criarGeradorDemo, ErroDeChave, ErroDeApi, MODELO, MODELO_GEMINI,
+  montarPrompt, validarResposta, criarGerador, criarGeradorDemo, ErroDeChave, ErroDeApi, MODELO, MODELO_GEMINI, MAX_POR_MOVIMENTO,
 } from '../site/js/gerador.js';
 import { PERSONAGENS } from '../site/js/personagens.js';
 import { AJUSTES_PADRAO } from '../site/js/ajustes.js';
@@ -33,9 +33,33 @@ test('validarResposta corta em 140 caracteres', () => {
   const r = validarResposta(json([{ nick: P0.nick, texto: 'a'.repeat(300) }]), A);
   assert.equal(r[0].texto.length, 140);
 });
-test('validarResposta devolve no máximo 4', () => {
-  const itens = Array.from({ length: 7 }, (_, i) => ({ nick: P0.nick, texto: 'm' + i }));
-  assert.equal(validarResposta(json(itens), A).length, 4);
+test('validarResposta limita a quantidade conforme o movimento do chat', () => {
+  const itens = Array.from({ length: 15 }, (_, i) => ({ nick: PERSONAGENS[i].nick, texto: 'm' + i }));
+  assert.deepEqual(MAX_POR_MOVIMENTO, [2, 4, 6, 8, 10]);
+  assert.equal(validarResposta(json(itens), { ...A, movimento: 1 }).length, 2);
+  assert.equal(validarResposta(json(itens), { ...A, movimento: 3 }).length, 6);
+  assert.equal(validarResposta(json(itens), { ...A, movimento: 5 }).length, 10);
+});
+test('montarPrompt pede mais mensagens quando o movimento é maior', () => {
+  const p = (movimento) => montarPrompt({ fala: 'x', historico: [], ajustes: { ...A, movimento }, ocioso: false }).system;
+  assert.ok(p(1).includes('De 1 a 2 mensagens'));
+  assert.ok(p(5).includes('De 5 a 10 mensagens'));
+});
+test('Gemini: pede pouco raciocínio para responder rápido e, se o serviço recusar o pedido, tenta sem isso', async () => {
+  const corpos = [];
+  const buscar = async (url, opc) => {
+    const corpo = JSON.parse(opc.body);
+    corpos.push(corpo);
+    if (corpo.generationConfig.thinkingConfig) return { ok: false, status: 400, json: async () => ({ error: { message: 'Unknown name thinkingLevel' } }) };
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: json([{ nick: P0.nick, texto: 'oi' }]) }] } }] }) };
+  };
+  const g = criarGerador({ chave: 'k', ia: 'gemini', buscar });
+  assert.equal((await g.gerar(pedido)).length, 1);
+  assert.equal(corpos[0].generationConfig.thinkingConfig.thinkingLevel, 'low');
+  assert.equal(corpos.length, 2);
+  await g.gerar(pedido);
+  assert.equal(corpos.length, 3);                     // não insiste no que foi recusado
+  assert.equal(corpos[2].generationConfig.thinkingConfig, undefined);
 });
 test('validarResposta troca quebras de linha por espaço e descarta vazias', () => {
   const r = validarResposta(json([
@@ -91,7 +115,7 @@ test('criarGerador chama a API de mensagens com chave, modelo e cabeçalho de na
   const corpo = JSON.parse(visto.opc.body);
   assert.equal(MODELO, 'claude-haiku-5-5');
   assert.equal(corpo.model, 'claude-haiku-5-5');
-  assert.equal(corpo.max_tokens, 400);
+  assert.equal(corpo.max_tokens, 900);
   assert.ok(corpo.system.includes(P0.nick));
   assert.ok(corpo.messages[0].content.includes('oi chat'));
 });
@@ -196,8 +220,8 @@ test('Gemini: chave recusada (400 de chave inválida, 401, 403) vira ErroDeChave
     await assert.rejects(criarGerador({ chave: 'k', ia: 'gemini', buscar }).gerar(pedido), ErroDeChave);
   }
 });
-test('Gemini: outro erro 400, limite da faixa gratuita (429) e 500 viram ErroDeApi', async () => {
-  for (const status of [400, 429, 500]) {
+test('Gemini: limite da faixa gratuita (429), 404 e 500 viram ErroDeApi', async () => {
+  for (const status of [404, 429, 500]) {
     const buscar = async () => ({ ok: false, status, json: async () => ({ error: { message: 'x' } }) });
     await assert.rejects(criarGerador({ chave: 'k', ia: 'gemini', buscar }).gerar(pedido), ErroDeApi);
   }

@@ -74,6 +74,14 @@
         <output id="velocidadeTexto" for="velocidade"></output>
       </div>
 
+      <label for="movimento">Movimento do chat
+        <span class="dica">Quanta gente comenta de cada vez.</span>
+      </label>
+      <div class="faixa">
+        <input id="movimento" type="range" min="1" max="5" step="1" value="3">
+        <output id="movimentoTexto" for="movimento"></output>
+      </div>
+
       <label for="zoeira">Nível de zoeira</label>
       <div class="faixa">
         <input id="zoeira" type="range" min="1" max="5" step="1" value="3">
@@ -119,7 +127,7 @@
 <script type="module">
 import { lerAjustes, montarFragmento, iaPelaChave } from './js/ajustes.js';
 import { INTERVALOS_S } from './js/motor.js';
-import { criarGerador, ErroDeChave } from './js/gerador.js';
+import { criarGerador, ErroDeChave, MAX_POR_MOVIMENTO } from './js/gerador.js';
 
 const $ = (id) => document.getElementById(id);
 const ZOEIRA = ['comportado', 'leve', 'descontraído', 'bem zoeiro', 'no máximo'];
@@ -131,6 +139,7 @@ $('chave').value = inicial.chave;
 $('ia').value = inicial.ia;
 $('velocidade').value = inicial.velocidade;
 $('zoeira').value = inicial.zoeira;
+$('movimento').value = inicial.movimento;
 $('proibidas').value = inicial.proibidas.join('\n');
 $('assuntos').value = inicial.assuntos.join('\n');
 $('chatReal').checked = inicial.chatReal;
@@ -147,6 +156,7 @@ function ler() {
     assuntos: linhas($('assuntos').value),
     chatReal: $('chatReal').checked,
     diag: $('diag').checked,
+    movimento: Number($('movimento').value),
   };
 }
 
@@ -156,6 +166,7 @@ function atualizar() {
   const ajustes = ler();
   $('velocidadeTexto').textContent = `a cada ${INTERVALOS_S[ajustes.velocidade - 1]} s`;
   $('zoeiraTexto').textContent = ZOEIRA[ajustes.zoeira - 1];
+  $('movimentoTexto').textContent = `até ${MAX_POR_MOVIMENTO[ajustes.movimento - 1]} mensagens`;
   $('notaIa').textContent = ajustes.ia === 'gemini'
     ? 'Na faixa gratuita do Gemini há limite de pedidos por minuto e por dia (use velocidade baixa), e o Google pode usar o que é enviado para melhorar os produtos dele.'
     : 'A API da Anthropic é pré-paga e separada da assinatura do Claude.';

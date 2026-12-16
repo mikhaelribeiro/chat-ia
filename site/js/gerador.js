@@ -8,7 +8,9 @@ export const MODELO = 'claude-haiku-5-5';
 const URL_API = 'https://api.anthropic.com/v1/messages';
 export const MODELO_GEMINI = 'gemini-4-hydrogen';
 const URL_GEMINI = `https://generativelanguage.googleapis.com/v1beta/models/${MODELO_GEMINI}:generateContent`;
-const MAX_MENSAGENS = 4;
+// Quantas mensagens no máximo por vez, para cada nível de "movimento" (1..5).
+export const MAX_POR_MOVIMENTO = [2, 4, 6, 8, 10];
+const maximoDe = (ajustes) => MAX_POR_MOVIMENTO[(ajustes?.movimento ?? 3) - 1] ?? 6;
 const MAX_CARACTERES = 140;
 const TEM_LINK = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|br|io|gg|tv|me|ly|xyz|app|live|link|site|online)\b)/i;
 
@@ -48,7 +50,8 @@ export function montarPrompt({ fala, antes, historico, ajustes, ocioso }) {
     `Zoeira: ${ajustes.zoeira} de 5 (${TONS[ajustes.zoeira] ?? TONS[3]}).`,
     'Regras:',
     '- Português do Brasil, jeito de chat de live: frases curtas, minúsculas, gírias, kkkk; pouca pontuação.',
-    `- De 1 a ${MAX_MENSAGENS} mensagens, cada uma com no máximo ${MAX_CARACTERES} caracteres, de personagens diferentes.`,
+    `- De ${Math.ceil(maximoDe(ajustes) / 2)} a ${maximoDe(ajustes)} mensagens, cada uma com no máximo ${MAX_CARACTERES} caracteres, cada uma de um personagem diferente. Varie os personagens a cada vez, sem repetir sempre os mesmos.`,
+    '- Misture tamanhos: várias bem curtas (uma ou duas palavras) e algumas mais longas.',
     '- Reaja ao conteúdo da fala; a transcrição é automática e pode ter erros, então entenda pelo contexto.',
     '- Não repita mensagens do histórico. Pode responder a quem aparece no histórico.',
     '- Sem ofensas, preconceito, conteúdo sexual, dados pessoais, links ou pedidos de dinheiro.',
@@ -84,7 +87,7 @@ export function validarResposta(texto, ajustes) {
   if (!itens) return [];
   const mensagens = [];
   for (const item of itens) {
-    if (mensagens.length >= MAX_MENSAGENS) break;
+    if (mensagens.length >= maximoDe(ajustes)) break;
     if (!item || typeof item.nick !== 'string' || typeof item.texto !== 'string') continue;
     const nick = item.nick.trim().replace(/^@/, '').toLowerCase();
     const personagem = PERSONAGENS.find((p) => p.nick.toLowerCase() === nick);
@@ -134,7 +137,7 @@ async function pedirAnthropic({ chave, buscar, sinal, system, user }) {
     },
     body: JSON.stringify({
       model: MODELO,
-      max_tokens: 400,
+      max_tokens: 900,
       thinking: { type: 'disabled' },
       system,
       messages: [{ role: 'user', content: user }],
@@ -148,8 +151,12 @@ async function pedirAnthropic({ chave, buscar, sinal, system, user }) {
   return dados.content.filter((b) => b?.type === 'text').map((b) => b.text).join('');
 }
 
+// O Gemini "pensa" antes de responder, o que atrasa o chat: pedimos pouco raciocínio.
+// Se o serviço recusar esse ajuste, deixamos de enviá-lo.
+let geminiAceitaNivel = true;
+
 async function pedirGemini({ chave, buscar, sinal, system, user }) {
-  const resposta = await buscar(URL_GEMINI, {
+  const enviar = (comNivel) => buscar(URL_GEMINI, {
     method: 'POST',
     signal: sinal,
     headers: { 'content-type': 'application/json', 'x-goog-api-key': chave },
@@ -157,15 +164,27 @@ async function pedirGemini({ chave, buscar, sinal, system, user }) {
       system_instruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: user }] }],
       // Folga no limite: o raciocínio interno do modelo também conta como saída.
-      generationConfig: { maxOutputTokens: 2000, responseMimeType: 'application/json' },
+      generationConfig: {
+        maxOutputTokens: 3000,
+        responseMimeType: 'application/json',
+        ...(comNivel ? { thinkingConfig: { thinkingLevel: 'low' } } : {}),
+      },
     }),
   });
+
+  let resposta = await enviar(geminiAceitaNivel);
   if (resposta.status === 401 || resposta.status === 403) throw new ErroDeChave(resposta.status);
   if (!resposta.ok) {
-    const motivo = await motivoDoErro(resposta);
+    let motivo = await motivoDoErro(resposta);
     // O Google responde 400 (e não 401) quando a chave é inválida.
     if (resposta.status === 400 && /API key not valid|API_KEY_INVALID/i.test(motivo)) throw new ErroDeChave(400);
-    throw new ErroDeApi(motivo);
+    if (resposta.status !== 400 || !geminiAceitaNivel) throw new ErroDeApi(motivo);
+    geminiAceitaNivel = false;
+    resposta = await enviar(false);
+    if (!resposta.ok) {
+      motivo = await motivoDoErro(resposta);
+      throw new ErroDeApi(motivo);
+    }
   }
   const dados = await resposta.json();
   if (dados?.promptFeedback?.blockReason) return null;

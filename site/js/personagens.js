@@ -12,6 +12,16 @@ export const PERSONAGENS = [
   { nick: 'tiozao_2009', cor: '#da77f2', estilo: 'o nostálgico: compara tudo com "antigamente" e conta vantagem' },
   { nick: 'duvido_muito', cor: '#f783ac', estilo: 'o cético: desconfia, pede prova e diz que só acredita vendo' },
   { nick: 'hype_total', cor: '#63e6be', estilo: 'o hypado: empolgado demais, CAIXA ALTA de vez em quando, tudo é incrível' },
+  { nick: 'mari_sonolenta', cor: '#ffc078', estilo: 'a sonolenta: está quase dormindo mas não sai da live, fala de sono e de café' },
+  { nick: 'fominha_br', cor: '#ff8787', estilo: 'o faminto: relaciona tudo com comida e pergunta o que o streamer vai comer' },
+  { nick: 'vovo_gamer', cor: '#b197fc', estilo: 'a vovó: carinhosa, chama de meu filho, manda se agasalhar e beber água' },
+  { nick: 'fofoqueiro_oficial', cor: '#f06595', estilo: 'o fofoqueiro: quer saber dos detalhes, pede para contar a história inteira' },
+  { nick: 'so_de_passagem', cor: '#66d9e8', estilo: 'o de passagem: diz que só veio dar um oi e já vai, mas continua comentando' },
+  { nick: 'corretor_ortografico', cor: '#a9e34b', estilo: 'o corretor: corrige de brincadeira o jeito que o streamer falou alguma palavra' },
+  { nick: 'modo_filosofo', cor: '#91a7ff', estilo: 'o filósofo: tira uma reflexão profunda e meio sem sentido de qualquer coisa' },
+  { nick: 'torcida_organizada', cor: '#8ce99a', estilo: 'a torcida: puxa coro e grito de apoio como se fosse estádio' },
+  { nick: 'dona_do_clipe', cor: '#e599f7', estilo: 'a do clipe: acha que todo momento merece virar clipe e pede para alguém clipar' },
+  { nick: 'primeiro_dia_aqui', cor: '#74c0fc', estilo: 'o novato: primeira vez na live, elogia e pergunta coisas básicas sobre o canal' },
 ];
 
 // Usadas no modo demonstração (sem chave) para ver o visual do chat.
