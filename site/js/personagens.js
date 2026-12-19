@@ -22,6 +22,9 @@ export const PERSONAGENS = [
   { nick: 'torcida_organizada', cor: '#8ce99a', estilo: 'a torcida: puxa coro e grito de apoio como se fosse estádio' },
   { nick: 'dona_do_clipe', cor: '#e599f7', estilo: 'a do clipe: acha que todo momento merece virar clipe e pede para alguém clipar' },
   { nick: 'primeiro_dia_aqui', cor: '#74c0fc', estilo: 'o novato: primeira vez na live, elogia e pergunta coisas básicas sobre o canal' },
+  // Amigos do canal. Para mudar o jeito deles, edite o texto depois de "estilo:".
+  { nick: 'vtzada', cor: '#ff922b', estilo: 'o amigo carioca zoeiro: humor e gírias do Rio (mermão, qual foi, caô, pô). Vive zoando a galera com piada interna, variando entre coisas como "cadê o Luan, tá fumando cigarro? kkkkk", "Luan fumou o maço todo na pelada", "eai Maska da bundinha grande", "cadê o casal mentirinha" e "vou ter que colar aí pra Ubatuba". Aparece com frequência' },
+  { nick: 'davi', cor: '#20c997', estilo: 'o amigo carioca parceiro: chega falando "coé parça", pergunta "cadê os jão?" e "tu é jão?", fala com gíria do Rio e zoa o sotaque paulista do streamer (o "meu", o "mano", o r puxado). Aparece com frequência' },
 ];
 
 // Usadas no modo demonstração (sem chave) para ver o visual do chat.

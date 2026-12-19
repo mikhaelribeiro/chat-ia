@@ -29,9 +29,9 @@ test('o padrão não é alterado por quem lê', () => {
   lerAjustes('').proibidas.push('x');
   assert.deepEqual(AJUSTES_PADRAO.proibidas, []);
 });
-test('há 20 personagens com nicks únicos e cor', () => {
-  assert.equal(PERSONAGENS.length, 20);
-  assert.equal(new Set(PERSONAGENS.map((p) => p.nick)).size, 20);
+test('há 22 personagens com nicks únicos e cor', () => {
+  assert.equal(PERSONAGENS.length, 22);
+  assert.equal(new Set(PERSONAGENS.map((p) => p.nick)).size, 22);
   for (const p of PERSONAGENS) {
     assert.match(p.cor, /^#[0-9a-f]{6}$/i);
     assert.ok(p.estilo.length > 10);
