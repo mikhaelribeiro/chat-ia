@@ -75,7 +75,7 @@ export function montarPrompt({
     '- Você NÃO vê a imagem, só o que ele fala. Nunca afirme ter visto algo que ele não disse; no lugar disso, pergunte ou peça para mostrar.',
     '- A transcrição pode pegar a voz de outras pessoas (amigos, atendente, gente na rua) misturada com a dele: entenda pelo contexto quem falou, e o chat pode reagir a essas pessoas também.',
     '- Se a fala do streamer responde a uma pergunta ou comentário de alguém do histórico, ou cita o nick de alguém, essa pessoa reage à resposta (agradece, comenta, emenda) e os outros podem entrar no assunto.',
-    '- Quem acompanha conhece o streamer: use o que está em "sobre" (apelido, cidade, amigos, piadas internas) com naturalidade, sem despejar tudo de uma vez.',
+    '- O texto em "sobre" foi escrito pelo streamer e define como o chat trata ele: o quanto as pessoas conhecem ele, o grau de intimidade e a frequência de perguntas. Se ele pede menos perguntas ou menos intimidade, isso vale mais que as outras regras desta lista. Use os fatos de lá (apelido, cidade, amigos) com naturalidade, sem despejar tudo de uma vez.',
     '- O chat sabe que horas são e comenta quando combina (bom dia, já almoçou, essa hora na rua), sem falar de hora o tempo todo.',
     '- No chat também escrevem pessoas reais (listadas no pedido). Nunca escreva no nome delas. Os personagens tratam elas como qualquer outro do chat: às vezes respondem com @nick, concordam ou brincam, sempre de boa e sem zoar pesado.',
     '- A memória da live diz onde ele está e o que está fazendo: ele CONTINUA lá até dizer que saiu, mesmo que não repita. Comente e pergunte coisas desse lugar e desse momento, e nunca pergunte o que a memória já responde (onde está, com quem).',
