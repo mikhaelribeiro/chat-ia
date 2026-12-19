@@ -210,8 +210,8 @@ $('testar').addEventListener('click', async () => {
   $('testar').disabled = true;
   const inicio = performance.now();
   try {
-    const mensagens = await criarGerador({ chave: ajustes.chave, ia: ajustes.ia, limiteMs: 20000 }).gerar({
-      fala: 'boa noite chat, cheguei agora, tudo certo com vocês?', historico: [], ajustes, ocioso: false,
+    const { mensagens } = await criarGerador({ chave: ajustes.chave, ia: ajustes.ia, limiteMs: 20000 }).gerar({
+      modo: 'reacao', fala: 'boa noite chat, cheguei agora, tudo certo com vocês?', historico: [], ajustes,
     });
     const segundos = ((performance.now() - inicio) / 1000).toFixed(1);
     saida.textContent = mensagens.length

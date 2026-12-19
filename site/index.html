@@ -170,13 +170,13 @@ const motor = criarMotor({
   aoErroDeChave: () => avisar('chave de IA inválida — confira o link do widget'),
   aoFalha: (emFalha) => avisar(emFalha ? 'IA sem resposta — tentando de novo' : ''),
   aoEvento: (tipo, d) => {
-    if (tipo === 'pedido') estado.ia = d.ocioso ? 'pedindo mensagem solta…' : `pedindo reação a ${d.fala.length} letras…`;
-    if (tipo === 'resposta') estado.ia = `respondeu ${d.quantas} mensagem(ns) às ${hora()}`;
+    if (tipo === 'pedido') estado.ia = d.modo === 'conversa' ? 'pedindo conversa entre o chat…' : `pedindo reação a ${d.fala.length} letras…`;
+    if (tipo === 'resposta') estado.ia = `respondeu ${d.quantas} mensagem(ns), graça ${d.graca}, às ${hora()}`;
     if (tipo === 'falha') estado.ia = `FALHOU às ${hora()}: ${d.motivo}`;
     diagnosticar();
   },
   // Sem chave, o chat se mexe sozinho para dar para ver o visual.
-  ociosoMs: demo ? 5000 : 45000,
+  conversaS: demo ? 6 : null,
 });
 
 if (demo) avisar('modo demonstração — sem chave de IA no link');
@@ -190,6 +190,7 @@ if (noMoblin) {
       transcricao,
       chatReal: ajustes.chatReal,
       aoReal: (real) => { motor.registrarReal(real); mostrar(real); },
+      aoFimDeFrase: () => motor.fimDeFrase(),
     });
   };
   moblin.subscribe({ speechToText: {} });
@@ -207,6 +208,7 @@ if (noMoblin) {
     transcricao.limpar();
     transcricao.receber(0, texto);
     campo.value = '';
+    motor.fimDeFrase();
     motor.ciclo();
   });
 }

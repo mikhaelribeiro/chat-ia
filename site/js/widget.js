@@ -20,12 +20,13 @@ export function mensagemReal(message) {
   };
 }
 
-export function tratarAvisoDoMoblin(aviso, { transcricao, chatReal, aoReal }) {
+export function tratarAvisoDoMoblin(aviso, { transcricao, chatReal, aoReal, aoFimDeFrase = () => {} }) {
   if (!aviso || typeof aviso !== 'object') return;
   if (aviso.speechToText && typeof aviso.speechToText === 'object') {
     transcricao.receber(aviso.speechToText.position, aviso.speechToText.text);
   } else if (aviso.speechToTextClear !== undefined) {
     transcricao.limpar();
+    aoFimDeFrase();
   } else if (aviso.chat && chatReal) {
     const real = mensagemReal(aviso.chat.message);
     if (real) aoReal(real);

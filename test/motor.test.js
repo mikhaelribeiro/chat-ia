@@ -1,186 +1,299 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarMotor, INTERVALOS_S } from '../site/js/motor.js';
+import { criarMotor, criarRisada, INTERVALOS_S, ENTRE_PEDIDOS_S } from '../site/js/motor.js';
+import { criarElenco } from '../site/js/elenco.js';
 import { criarTranscricao } from '../site/js/transcricao.js';
 import { ErroDeChave } from '../site/js/gerador.js';
 import { AJUSTES_PADRAO } from '../site/js/ajustes.js';
+import { PERSONAGENS } from '../site/js/personagens.js';
 
 const msg = (texto, nick = 'zezinho') => ({ nick, cor: '#fff', texto, ia: true });
+const lote = (textos, graca = 0) => ({ mensagens: textos.map((t, i) => msg(t, PERSONAGENS[i % 5].nick)), graca });
 
-function montar({ respostas = [], gerar } = {}) {
+// Sorteio repetível, para os testes não dependerem da sorte.
+function semente(n = 7) {
+  let x = n;
+  return () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
+}
+
+function montar({ respostas = [], gerar, velocidade = 3, sorteio = semente(), conversaS = null } = {}) {
   const chamadas = [];
   const emitidas = [];
-  const esperas = [];
   let relogio = 1_000_000;
   let errosDeChave = 0;
   const falhas = [];
   const eventos = [];
+  const agora = () => relogio;
   const transcricao = criarTranscricao();
   const gerador = {
-    gerar: gerar ?? (async (pedido) => { chamadas.push(pedido); return respostas.shift() ?? []; }),
+    gerar: gerar ?? (async (pedido) => { chamadas.push(pedido); return respostas.shift() ?? { mensagens: [], graca: 0 }; }),
   };
   const motor = criarMotor({
-    gerador, transcricao, ajustes: { ...AJUSTES_PADRAO },
-    aoEmitir: (m) => emitidas.push(m),
+    gerador, transcricao, ajustes: { ...AJUSTES_PADRAO, velocidade },
+    aoEmitir: (m) => emitidas.push({ ...m, em: relogio }),
     aoErroDeChave: () => { errosDeChave++; },
     aoFalha: (emFalha) => falhas.push(emFalha),
     aoEvento: (tipo, detalhe) => eventos.push([tipo, detalhe]),
-    agora: () => relogio,
-    esperar: async (ms) => { esperas.push(ms); },
-    sorteio: () => 0.5,
+    agora, sorteio, conversaS,
+    elenco: criarElenco({ agora, sorteio }),
   });
+  // Avança o relógio em passos, rodando o motor como o navegador rodaria.
+  async function rodar(ms, passo = 100) {
+    for (let t = 0; t < ms; t += passo) {
+      relogio += passo;
+      motor.pulsar();
+      if (relogio % 1000 < passo) await motor.ciclo();
+    }
+  }
+  const falar = (texto) => { transcricao.limpar(); transcricao.receber(0, texto); };
   return {
-    motor, transcricao, chamadas, emitidas, esperas,
-    avancar: (ms) => { relogio += ms; }, erros: () => errosDeChave, falhas, eventos,
+    motor, transcricao, chamadas, emitidas, rodar, falar,
+    avancar: (ms) => { relogio += ms; }, agora, erros: () => errosDeChave, falhas, eventos,
   };
 }
 
-test('intervalos por velocidade', () => assert.deepEqual(INTERVALOS_S, [20, 14, 10, 7, 4]));
-
-test('fala nova: o gerador recebe a fala e as mensagens saem em ordem, espaçadas', async () => {
-  const t = montar({ respostas: [[msg('a'), msg('b'), msg('c')]] });
-  t.transcricao.receber(0, 'cheguei na praia');
+test('fim de frase pede reação na hora, com a fala nova', async () => {
+  const t = montar();
+  t.falar('cheguei na praia');
+  t.motor.fimDeFrase();
   await t.motor.ciclo();
   assert.equal(t.chamadas.length, 1);
+  assert.equal(t.chamadas[0].modo, 'reacao');
   assert.equal(t.chamadas[0].fala, 'cheguei na praia');
-  assert.equal(t.chamadas[0].ocioso, false);
-  assert.deepEqual(t.emitidas.map((m) => m.texto), ['a', 'b', 'c']);
-  assert.equal(t.esperas.length, 2);                       // entre as mensagens
-  for (const ms of t.esperas) assert.ok(ms >= 300 && ms <= 2500, String(ms));
 });
-test('a segunda fala leva a anterior como contexto', async () => {
+
+test('sem fim de frase, espera a fala parar de crescer antes de reagir', async () => {
   const t = montar();
+  t.falar('cheguei');
+  await t.motor.ciclo();
+  t.avancar(1000);
   t.transcricao.receber(0, 'cheguei na praia');
   await t.motor.ciclo();
-  t.transcricao.receber(0, 'cheguei na praia e tá lotado');
+  assert.equal(t.chamadas.length, 0);                     // ainda falando
+  t.avancar(2000);
   await t.motor.ciclo();
-  assert.equal(t.chamadas[1].fala, 'e tá lotado');
-  assert.equal(t.chamadas[1].antes, 'cheguei na praia');
+  assert.equal(t.chamadas.length, 1);                     // parou de falar
+  assert.equal(t.chamadas[0].fala, 'cheguei na praia');
 });
-test('sem fala nova e antes de 45 s o gerador não é chamado', async () => {
+
+test('fala sem pausa reage no máximo depois de um intervalo', async () => {
   const t = montar();
-  t.avancar(44_000);
-  await t.motor.ciclo();
+  let fala = 'a';
+  t.falar(fala);
+  for (let s = 0; s < INTERVALOS_S[2] - 1; s++) {
+    await t.motor.ciclo();
+    t.avancar(1000);
+    fala += ' b';
+    t.transcricao.receber(0, fala);
+  }
   assert.equal(t.chamadas.length, 0);
+  t.avancar(1000);
+  await t.motor.ciclo();
+  assert.equal(t.chamadas.length, 1);
 });
-test('sem fala nova após 45 s pede uma mensagem ociosa, e só uma a cada 45 s', async () => {
+
+test('respeita o tempo mínimo entre dois pedidos de reação', async () => {
   const t = montar();
-  t.avancar(45_000);
-  await t.motor.ciclo();
+  t.falar('um'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  t.avancar(1000);
+  t.falar('dois'); t.motor.fimDeFrase(); await t.motor.ciclo();
   assert.equal(t.chamadas.length, 1);
-  assert.equal(t.chamadas[0].ocioso, true);
-  t.avancar(10_000);
-  await t.motor.ciclo();
-  assert.equal(t.chamadas.length, 1);
-  t.avancar(35_000);
+  t.avancar(ENTRE_PEDIDOS_S[2] * 1000);
   await t.motor.ciclo();
   assert.equal(t.chamadas.length, 2);
+  assert.equal(t.chamadas[1].fala, 'dois');
 });
-test('fala recente adia a mensagem ociosa', async () => {
+
+test('a fala anterior vai como contexto no pedido seguinte', async () => {
   const t = montar();
-  t.avancar(40_000);
-  t.transcricao.receber(0, 'oi');
-  await t.motor.ciclo();
-  t.avancar(40_000);
-  await t.motor.ciclo();
+  t.falar('cheguei na praia'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  t.avancar(10_000);
+  t.falar('tá lotado'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.equal(t.chamadas[1].contexto, 'cheguei na praia');
+  assert.equal(t.chamadas[1].fala, 'tá lotado');
+});
+
+test('as mensagens saem uma por uma, em horários diferentes e irregulares, nunca juntas', async () => {
+  const t = montar({ respostas: [lote(['a', 'b', 'c', 'd', 'e'])] });
+  t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.equal(t.emitidas.length, 0);                      // ninguém responde no mesmo instante
+  await t.rodar(20_000);
+  assert.deepEqual(t.emitidas.map((m) => m.texto), ['a', 'b', 'c', 'd', 'e']);
+  const gaps = t.emitidas.slice(1).map((m, i) => m.em - t.emitidas[i].em);
+  for (const g of gaps) assert.ok(g >= 200, `muito junto: ${g}`);
+  assert.ok(new Set(gaps).size > 1, 'pausas todas iguais');
+  assert.ok(t.emitidas[0].em - 1_000_000 >= 500, 'primeira saiu rápido demais');
+});
+
+test('o lote inteiro sai em até 1,5 ciclo', async () => {
+  const t = montar({ respostas: [lote(Array.from({ length: 10 }, (_, i) => 'mensagem bem comprida número ' + i))] });
+  t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  await t.rodar(INTERVALOS_S[2] * 1500 + 3000);
+  assert.equal(t.emitidas.length, 10);
+});
+
+test('fala engraçada traz risadas de outras pessoas do chat', async () => {
+  const t = montar({ respostas: [lote(['mano q isso'], 3)] });
+  t.falar('caí da cadeira ao vivo'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  await t.rodar(20_000);
+  const risadas = t.emitidas.filter((m) => /^(k{3,}|(ks){2,})/i.test(m.texto));
+  assert.ok(risadas.length >= 2, JSON.stringify(t.emitidas.map((m) => m.texto)));
+  for (const r of risadas) assert.ok(PERSONAGENS.some((p) => p.nick === r.nick && p.cor === r.cor));
+});
+
+test('fala sem graça não ganha risada extra', async () => {
+  const t = montar({ respostas: [lote(['boa'], 0)] });
+  t.falar('vou beber água'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  await t.rodar(20_000);
+  assert.deepEqual(t.emitidas.map((m) => m.texto), ['boa']);
+});
+
+test('risadas variam de tamanho e jeito', () => {
+  const s = semente(3);
+  const varias = new Set(Array.from({ length: 30 }, () => criarRisada(s)));
+  assert.ok(varias.size > 15);
+  for (const r of varias) assert.match(r, /^(k{4,}|K{4,}|(ks){2,})/);
+});
+
+test('fala nova tira da fila a conversa solta e quase todas as reações antigas', async () => {
+  const t = montar({ respostas: [lote(['a1', 'a2', 'a3', 'a4', 'a5', 'a6']), lote(['b1'])] });
+  t.falar('um'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  t.avancar(ENTRE_PEDIDOS_S[2] * 1000);
+  t.falar('dois'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  await t.rodar(20_000);
+  const textos = t.emitidas.map((m) => m.texto);
+  assert.ok(textos.includes('b1'));
+  assert.ok(textos.filter((x) => x.startsWith('a')).length <= 2, textos.join(','));
+});
+
+test('chat quieto: depois de um tempo o chat conversa entre si, e não repete sem parar', async () => {
+  const t = montar({ conversaS: 10, respostas: [lote(['alguém viu o jogo?']), lote(['vi sim'])] });
+  await t.rodar(5_000);
+  assert.equal(t.chamadas.length, 0);
+  await t.rodar(10_000);
+  assert.equal(t.chamadas.length, 1);
+  assert.equal(t.chamadas[0].modo, 'conversa');
+  assert.equal(t.chamadas[0].fala, '');
+  await t.rodar(3_000);
   assert.equal(t.chamadas.length, 1);
 });
-test('ciclo chamado durante outro ciclo não gera segunda chamada', async () => {
+
+test('fala recente adia a conversa', async () => {
+  const t = montar({ conversaS: 10 });
+  await t.rodar(6_000);
+  t.falar('oi'); t.motor.fimDeFrase();
+  await t.rodar(8_000);
+  assert.deepEqual(t.chamadas.map((c) => c.modo), ['reacao']);
+});
+
+test('o pedido leva só quem está ativo no chat, e são poucas pessoas', async () => {
+  const t = montar();
+  t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  const ativos = t.chamadas[0].ativos;
+  assert.ok(ativos.length >= 4 && ativos.length <= 8, String(ativos.length));
+  assert.equal(new Set(ativos.map((p) => p.nick)).size, ativos.length);
+});
+
+test('ciclo chamado durante um pedido não faz outro pedido', async () => {
   let soltar;
   let n = 0;
-  const t = montar({ gerar: () => { n++; return n === 1 ? new Promise((r) => { soltar = r; }) : Promise.resolve([]); } });
-  t.transcricao.receber(0, 'um');
+  const t = montar({ gerar: () => { n++; return n === 1 ? new Promise((r) => { soltar = r; }) : Promise.resolve(lote([])); } });
+  t.falar('um'); t.motor.fimDeFrase();
   const primeiro = t.motor.ciclo();
-  t.transcricao.receber(0, 'um dois');
+  t.falar('dois'); t.motor.fimDeFrase();
   await t.motor.ciclo();
   assert.equal(n, 1);
-  soltar([msg('x')]);
+  soltar(lote(['x']));
   await primeiro;
-  assert.deepEqual(t.emitidas.map((m) => m.texto), ['x']);
-  await t.motor.ciclo();                                    // a fala que chegou no meio não se perde
-  assert.equal(n, 2);
+  await t.rodar(15_000);
+  assert.ok(t.emitidas.some((m) => m.texto === 'x'));
+  assert.equal(n, 2);                                       // a fala do meio não se perde
 });
+
 test('gerador que falha ou devolve vazio não derruba o motor', async () => {
   let n = 0;
-  const t = montar({ gerar: async () => { n++; if (n === 1) throw new Error('rede'); return n === 2 ? [] : [msg('ok')]; } });
-  for (const fala of ['a', 'a b', 'a b c']) {
-    t.transcricao.receber(0, fala);
-    await t.motor.ciclo();
+  const t = montar({ gerar: async () => { n++; if (n === 1) throw new Error('rede'); return n === 2 ? lote([]) : lote(['ok']); } });
+  for (const fala of ['a', 'b', 'c']) {
+    t.falar(fala); t.motor.fimDeFrase(); await t.motor.ciclo();
+    await t.rodar(ENTRE_PEDIDOS_S[2] * 1000);
   }
-  assert.deepEqual(t.emitidas.map((m) => m.texto), ['ok']);
+  await t.rodar(15_000);
+  assert.ok(t.emitidas.some((m) => m.texto === 'ok'));
 });
+
 test('erro de chave avisa uma vez e o motor para de chamar a API', async () => {
   let n = 0;
   const t = montar({ gerar: async () => { n++; throw new ErroDeChave(401); } });
-  t.transcricao.receber(0, 'a');
-  await t.motor.ciclo();
-  t.transcricao.receber(0, 'a b');
-  await t.motor.ciclo();
+  t.falar('a'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  t.avancar(20_000);
+  t.falar('b'); t.motor.fimDeFrase(); await t.motor.ciclo();
   assert.equal(n, 1);
   assert.equal(t.erros(), 1);
 });
-test('mensagens reais e de IA entram no histórico, limitado a 15', async () => {
-  const t = montar({ respostas: [[msg('da ia')]] });
-  for (let i = 0; i < 20; i++) t.motor.registrarReal({ nick: 'joao', texto: 'real ' + i });
-  t.transcricao.receber(0, 'a');
-  await t.motor.ciclo();
-  assert.equal(t.chamadas[0].historico.length, 15);
-  assert.deepEqual(t.chamadas[0].historico.at(-1), { nick: 'joao', texto: 'real 19' });
-  t.transcricao.receber(0, 'a b');
-  await t.motor.ciclo();
-  assert.deepEqual(t.chamadas[1].historico.at(-1), { nick: 'zezinho', texto: 'da ia' });
+
+test('mensagens reais e de IA entram no histórico, limitado a 30', async () => {
+  const t = montar({ respostas: [lote(['da ia'])] });
+  for (let i = 0; i < 40; i++) t.motor.registrarReal({ nick: 'joao', texto: 'real ' + i });
+  t.falar('a'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.equal(t.chamadas[0].historico.length, 30);
+  assert.deepEqual(t.chamadas[0].historico.at(-1), { nick: 'joao', texto: 'real 39' });
+  await t.rodar(10_000);
+  t.falar('b'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.equal(t.chamadas[1].historico.at(-1).texto, 'da ia');
 });
-test('parar no meio interrompe as mensagens que faltavam', async () => {
-  const t = montar({ respostas: [[msg('a'), msg('b'), msg('c')]] });
-  t.transcricao.receber(0, 'oi');
-  t.esperas.push = function (ms) { t.motor.parar(); return Array.prototype.push.call(this, ms); };
-  await t.motor.ciclo();
-  assert.deepEqual(t.emitidas.map((m) => m.texto), ['a']);
+
+test('parar limpa a fila e nada mais sai', async () => {
+  const t = montar({ respostas: [lote(['a', 'b', 'c'])] });
+  t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  t.motor.parar();
+  await t.rodar(10_000);
+  assert.deepEqual(t.emitidas, []);
 });
 
 test('três falhas seguidas da API avisam uma vez; o próximo sucesso tira o aviso', async () => {
   let n = 0;
-  const t = montar({ gerar: async () => { n++; if (n <= 4) throw new Error('api'); return []; } });
-  let fala = 'a';
-  for (let i = 0; i < 4; i++) {
-    t.transcricao.receber(0, fala); fala += ' b';
-    await t.motor.ciclo();
+  const t = montar({ gerar: async () => { n++; if (n <= 4) throw new Error('api'); return lote([]); } });
+  for (let i = 0; i < 5; i++) {
+    t.falar('fala ' + i); t.motor.fimDeFrase(); await t.motor.ciclo();
+    t.avancar(10_000);
     if (i === 1) assert.deepEqual(t.falhas, []);
   }
-  assert.deepEqual(t.falhas, [true]);
-  t.transcricao.receber(0, fala);
-  await t.motor.ciclo();
   assert.deepEqual(t.falhas, [true, false]);
 });
-test('falha isolada entre sucessos não avisa', async () => {
-  let n = 0;
-  const t = montar({ gerar: async () => { n++; if (n % 2) throw new Error('api'); return []; } });
-  let fala = 'a';
-  for (let i = 0; i < 6; i++) { t.transcricao.receber(0, fala); fala += ' b'; await t.motor.ciclo(); }
-  assert.deepEqual(t.falhas, []);
-});
 
-test('eventos de diagnóstico: pedido, resposta e falha com o motivo', async () => {
+test('eventos de diagnóstico: pedido, resposta (com graça) e falha', async () => {
   let n = 0;
-  const t = montar({ gerar: async () => { n++; if (n === 2) throw new Error('status 429'); return [msg('a'), msg('b')]; } });
-  t.transcricao.receber(0, 'oi chat');
-  await t.motor.ciclo();
-  t.transcricao.receber(0, 'oi chat de novo');
-  await t.motor.ciclo();
+  const t = montar({ gerar: async () => { n++; if (n === 2) throw new Error('status 429'); return lote(['a', 'b'], 1); } });
+  t.falar('oi chat'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  t.avancar(10_000);
+  t.falar('de novo'); t.motor.fimDeFrase(); await t.motor.ciclo();
   assert.deepEqual(t.eventos, [
-    ['pedido', { fala: 'oi chat', ocioso: false }],
-    ['resposta', { quantas: 2 }],
-    ['pedido', { fala: 'de novo', ocioso: false }],
+    ['pedido', { modo: 'reacao', fala: 'oi chat' }],
+    ['resposta', { quantas: 2, graca: 1 }],
+    ['pedido', { modo: 'reacao', fala: 'de novo' }],
     ['falha', { motivo: 'status 429' }],
   ]);
 });
 
-test('com muitas mensagens o intervalo entre elas encolhe para caberem antes do próximo ciclo', async () => {
-  const muitas = Array.from({ length: 10 }, (_, i) => msg('m' + i));
-  const t = montar({ respostas: [muitas] });
-  t.transcricao.receber(0, 'oi');
-  await t.motor.ciclo();
-  assert.equal(t.emitidas.length, 10);
-  const total = t.esperas.reduce((a, b) => a + b, 0);
-  assert.ok(total <= 10_000 * 0.8, String(total));     // velocidade 3 = ciclo de 10 s
+test('elenco: começa com poucas pessoas e troca uma de tempos em tempos', () => {
+  let relogio = 0;
+  const elenco = criarElenco({ agora: () => relogio, sorteio: semente(11) });
+  const antes = elenco.ativos().map((p) => p.nick);
+  assert.equal(antes.length, 6);
+  assert.equal(elenco.atualizar(), null);
+  relogio += 200_000;
+  const troca = elenco.atualizar();
+  assert.ok(troca && antes.includes(troca.saiu.nick) && !antes.includes(troca.entrou.nick));
+  assert.deepEqual(elenco.recemChegados().map((p) => p.nick), [troca.entrou.nick]);
+  relogio += 60_000;
+  assert.deepEqual(elenco.recemChegados(), []);
+});
+
+test('elenco: quem tem peso maior aparece mais', () => {
+  let contagem = 0;
+  const s = semente(5);
+  for (let i = 0; i < 300; i++) {
+    if (criarElenco({ sorteio: s }).ativos().some((p) => p.nick === 'vtzada')) contagem++;
+  }
+  assert.ok(contagem / 300 > 0.5, String(contagem));        // sem peso seria ~27%
 });

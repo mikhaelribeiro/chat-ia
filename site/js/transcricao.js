@@ -71,6 +71,11 @@ export function criarTranscricao() {
       entregue = null;
       janela = null;
     },
+    // Quantas letras de fala nova há, sem entregar (para saber se a fala ainda está crescendo).
+    tamanhoNovo() {
+      guardar();
+      return pendente.length;
+    },
     tomarNovo() {
       guardar();
       const novo = pendente;

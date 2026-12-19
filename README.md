@@ -9,9 +9,25 @@ Nada aqui escreve no chat da Kick.
 ## Como funciona
 
 1. O Moblin transcreve a sua fala e entrega o texto para a página do widget.
-2. De tempos em tempos a página manda a fala recente para a IA (Anthropic ou Gemini)
-   e recebe de 1 a 4 mensagens curtas dos personagens.
-3. Cada mensagem passa pelo filtro (palavras proibidas, links, tamanho) e aparece no chat.
+2. Quando você termina uma frase (ou fala muito tempo sem pausa), a página manda
+   a fala para a IA (Anthropic ou Gemini), junto com o que você vinha falando
+   antes e as últimas 30 mensagens do chat.
+3. A IA devolve as reações e diz o quanto a fala foi engraçada. Cada mensagem
+   passa pelo filtro (palavras proibidas, links, tamanho) e entra numa fila.
+4. A fila solta uma mensagem por vez, cada uma no seu tempo: alguém demora para
+   "ler e digitar", mensagem longa demora mais, às vezes duas saem quase juntas.
+   Se a fala foi engraçada, outras pessoas do chat mandam kkkk.
+
+O que deixa o chat com cara de chat de verdade:
+
+- **Poucas pessoas ativas por vez** (6), que vão revezando: de 1,5 a 3 minutos
+  alguém sai e outro chega (e às vezes cumprimenta ou pergunta o que rolou).
+  Personagens com `peso` maior em `personagens.js` aparecem mais.
+- **Nem todo mundo reage a tudo**: fala banal ganha 1 ou 2 reações curtas.
+- **O chat conversa entre si**: responde um ao outro e, quando você fica quieto
+  por um tempo, puxa assunto sozinho.
+- **Quando você fala de novo**, as reações antigas que ainda não saíram são
+  descartadas (sobram no máximo 2), para o chat acompanhar o assunto novo.
 
 A IA só conhece o que você **fala**. Ela não vê a imagem da live.
 
@@ -92,7 +108,7 @@ Edite `site/js/personagens.js`: cada personagem tem `nick`, `cor` e `estilo`
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (95 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (107 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O
@@ -113,5 +129,5 @@ Duas ferramentas ajudam a descobrir o problema, as duas na página de ajustes:
   do ar ou limite de gasto da chave atingido). O widget continua tentando sozinho.
 - **Chat parado com você falando**: confira "Moblin access" e "Speech to text"
   no widget, a permissão de reconhecimento de fala e o idioma do iPhone.
-- **Só aparece uma mensagem a cada 45 s**: a transcrição não está chegando
-  (mesmas causas do item acima).
+- **Chat só puxa assunto sozinho, sem reagir ao que você fala**: a transcrição não
+  está chegando (mesmas causas do item acima).
