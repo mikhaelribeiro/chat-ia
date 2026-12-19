@@ -20,7 +20,7 @@ export const PERSONAGENS = [
   { nick: 'juju', cor: '#63e6be', estilo: 'empolgada, se anima fácil com as coisas boas' },
   { nick: 'mari', cor: '#ffc078', estilo: 'tranquila, comenta pouco e de forma calma' },
   { nick: 'dudu', cor: '#ff8787', estilo: 'gosta de comida e puxa esse assunto quando tem a ver' },
-  { nick: 'dona_neide', cor: '#b197fc', estilo: 'carinhosa e educada, escreve um pouco mais certinho que o resto' },
+  { nick: 'dona_neide', cor: '#b197fc', estilo: 'espectadora simpática e mais velha: comenta só o que está acontecendo na live, de forma simples e direta, sem dar conselho nem puxar assunto de fora' },
   { nick: 'carol', cor: '#f06595', estilo: 'curiosa com história, quer saber os detalhes quando o streamer conta algo' },
   { nick: 'felipe', cor: '#66d9e8', estilo: 'assiste meio de lado, comenta pouco e curto' },
   { nick: 'andre', cor: '#a9e34b', estilo: 'brincalhão, às vezes zoa uma palavra que o streamer falou errado' },
