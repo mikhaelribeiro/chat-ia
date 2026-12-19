@@ -92,7 +92,7 @@ Edite `site/js/personagens.js`: cada personagem tem `nick`, `cor` e `estilo`
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (93 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (95 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O

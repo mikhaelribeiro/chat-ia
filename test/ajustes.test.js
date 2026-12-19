@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AJUSTES_PADRAO, lerAjustes, montarFragmento } from '../site/js/ajustes.js';
+import { resumoDaChave, AJUSTES_PADRAO, lerAjustes, montarFragmento } from '../site/js/ajustes.js';
 import { PERSONAGENS, FRASES_DEMO } from '../site/js/personagens.js';
 
 test('fragmento vazio dá o padrão', () => {
@@ -61,4 +61,20 @@ test('movimento do chat: padrão 3, limitado a 1..5', () => {
   assert.equal(lerAjustes('#m=5').movimento, 5);
   assert.equal(lerAjustes('#m=40').movimento, 5);
   assert.equal(lerAjustes('#m=x').movimento, 3);
+});
+
+test('a chave lida do link ignora espaços, quebras de linha e caracteres invisíveis', () => {
+  assert.equal(lerAjustes('#k=sk-ant-abc%20def%0A').chave, 'sk-ant-abcdef');
+  assert.equal(lerAjustes('#k=sk-ant-abc%E2%80%8Bdef').chave, 'sk-ant-abcdef');
+});
+
+test('resumoDaChave mostra tamanho e final, nunca a chave inteira', () => {
+  const chave = 'sk-ant-usr-' + 'A'.repeat(80) + 'LgAA';
+  const resumo = resumoDaChave(chave);
+  assert.ok(resumo.includes('95 caracteres'));
+  assert.ok(resumo.includes('LgAA'));
+  assert.ok(!resumo.includes('A'.repeat(10)));
+  assert.equal(resumoDaChave(''), 'sem chave');
+  assert.ok(resumoDaChave('sk-ant-••••••••').includes('caractere estranho'));
+  assert.ok(resumoDaChave('sk-ant-abc%2Ddef').includes('caractere estranho'));
 });

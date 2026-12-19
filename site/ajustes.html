@@ -67,6 +67,7 @@
         <span class="dica">Sem chave, o chat roda em modo demonstração com frases prontas.</span>
       </label>
       <input id="chave" type="password" autocomplete="off" spellcheck="false" placeholder="cole a chave aqui">
+      <p id="resumoChave" class="dica" style="margin:6px 0 0"></p>
 
       <label for="velocidade">Velocidade do chat</label>
       <div class="faixa">
@@ -125,7 +126,7 @@
 </main>
 
 <script type="module">
-import { lerAjustes, montarFragmento, iaPelaChave } from './js/ajustes.js';
+import { lerAjustes, montarFragmento, iaPelaChave, resumoDaChave } from './js/ajustes.js';
 import { INTERVALOS_S } from './js/motor.js';
 import { criarGerador, ErroDeChave, MAX_POR_MOVIMENTO } from './js/gerador.js';
 
@@ -148,7 +149,7 @@ history.replaceState(null, '', location.pathname);   // tira a chave da barra de
 
 function ler() {
   return {
-    chave: $('chave').value.trim(),
+    chave: $('chave').value.replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, ''),
     ia: $('ia').value,
     velocidade: Number($('velocidade').value),
     zoeira: Number($('zoeira').value),
@@ -166,6 +167,7 @@ function atualizar() {
   const ajustes = ler();
   $('velocidadeTexto').textContent = `a cada ${INTERVALOS_S[ajustes.velocidade - 1]} s`;
   $('zoeiraTexto').textContent = ZOEIRA[ajustes.zoeira - 1];
+  $('resumoChave').textContent = ajustes.chave ? `Chave: ${resumoDaChave(ajustes.chave)}. O diagnóstico do widget deve mostrar o mesmo.` : '';
   $('movimentoTexto').textContent = `até ${MAX_POR_MOVIMENTO[ajustes.movimento - 1]} mensagens`;
   $('notaIa').textContent = ajustes.ia === 'gemini'
     ? 'Na faixa gratuita do Gemini há limite de pedidos por minuto e por dia (use velocidade baixa), e o Google pode usar o que é enviado para melhorar os produtos dele.'

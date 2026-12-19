@@ -102,7 +102,7 @@ addEventListener('error', () => {
 </script>
 <script type="module">
 import { ETIQUETA, SELO, rotulo } from './js/config.js';
-import { lerAjustes } from './js/ajustes.js';
+import { lerAjustes, resumoDaChave } from './js/ajustes.js';
 import { criarGerador, criarGeradorDemo } from './js/gerador.js';
 import { criarTranscricao } from './js/transcricao.js';
 import { criarMotor } from './js/motor.js';
@@ -153,6 +153,7 @@ function diagnosticar() {
   quadro.textContent = [
     `Moblin: ${noMoblin ? 'detectado' : 'NÃO detectado (navegador comum)'}`,
     `IA: ${demo ? 'sem chave (demonstração)' : ajustes.ia}`,
+    `chave: ${resumoDaChave(ajustes.chave)}`,
     `fala recebida: ${estado.falas} aviso(s)`,
     `última fala: ${estado.ultima || '(nada ainda)'}`,
     `chat real: ${estado.chats} mensagem(ns)`,

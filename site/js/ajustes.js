@@ -46,9 +46,17 @@ export function iaPelaChave(chave) {
   return /^AIza/.test(chave) ? 'gemini' : 'anthropic';
 }
 
+// Resumo seguro da chave para conferir se ela chegou inteira: tamanho e final, nunca o meio.
+export function resumoDaChave(chave) {
+  if (!chave) return 'sem chave';
+  const estranho = /[^A-Za-z0-9_-]/.test(chave) ? ' — TEM caractere estranho (a chave foi alterada ao copiar)' : '';
+  return `${chave.length} caracteres, termina em ${chave.slice(-4)}${estranho}`;
+}
+
 export function lerAjustes(fragmento) {
   const p = new URLSearchParams(String(fragmento ?? '').replace(/^#/, ''));
-  const chave = (p.get('k') ?? '').trim();
+  // Ao colar o link no celular podem entrar espaços, quebras de linha ou caracteres invisíveis.
+  const chave = (p.get('k') ?? '').replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
   const escolha = p.get('i');
   return {
     chave,
