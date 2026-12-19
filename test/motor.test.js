@@ -5,7 +5,7 @@ import { criarTranscricao } from '../site/js/transcricao.js';
 import { ErroDeChave } from '../site/js/gerador.js';
 import { AJUSTES_PADRAO } from '../site/js/ajustes.js';
 
-const msg = (texto, nick = 'ze_do_grau') => ({ nick, cor: '#fff', texto, ia: true });
+const msg = (texto, nick = 'zezinho') => ({ nick, cor: '#fff', texto, ia: true });
 
 function montar({ respostas = [], gerar } = {}) {
   const chamadas = [];
@@ -128,7 +128,7 @@ test('mensagens reais e de IA entram no histórico, limitado a 15', async () => 
   assert.deepEqual(t.chamadas[0].historico.at(-1), { nick: 'joao', texto: 'real 19' });
   t.transcricao.receber(0, 'a b');
   await t.motor.ciclo();
-  assert.deepEqual(t.chamadas[1].historico.at(-1), { nick: 'ze_do_grau', texto: 'da ia' });
+  assert.deepEqual(t.chamadas[1].historico.at(-1), { nick: 'zezinho', texto: 'da ia' });
 });
 test('parar no meio interrompe as mensagens que faltavam', async () => {
   const t = montar({ respostas: [[msg('a'), msg('b'), msg('c')]] });

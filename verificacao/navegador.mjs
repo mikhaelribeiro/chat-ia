@@ -55,10 +55,10 @@ const navegador = await chromium.launch();
       status: 200, contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
       body: JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify([
-        { nick: 'ze_do_grau', texto: 'lotado e tu foi mesmo assim kkkk' },
-        { nick: 'perguntador99', texto: 'qual praia é essa?' },
+        { nick: 'zezinho', texto: 'lotado e tu foi mesmo assim kkkk' },
+        { nick: 'rafamoura', texto: 'qual praia é essa?' },
         { nick: 'invasor', texto: '<img src=x onerror=alert(1)>' },
-        { nick: 'hype_total', texto: '<b>PRAIA</b> DEMAIS' },
+        { nick: 'juju', texto: '<b>PRAIA</b> DEMAIS' },
       ]) }] }),
     });
   });
@@ -135,7 +135,7 @@ const navegador = await chromium.launch();
     await rota.fulfill({
       status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
       body: JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify([
-        { nick: 'luazinha_22', texto: 'boa demais essa live' },
+        { nick: 'luana', texto: 'boa demais essa live' },
       ]) }] } }] }),
     });
   });
@@ -204,7 +204,7 @@ const navegador = await chromium.launch();
       return rota.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST' } });
     }
     const corpo = status === 200
-      ? { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify([{ nick: 'so_emote', texto: 'boa noite' }]) }] } }] }
+      ? { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify([{ nick: 'bia', texto: 'boa noite' }]) }] } }] }
       : { error: { code: 400, message: 'API key not valid.', details: [{ reason: 'API_KEY_INVALID' }] } };
     await rota.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(corpo) });
   });
@@ -214,7 +214,7 @@ const navegador = await chromium.launch();
   await page.fill('#chave', 'AIzaChaveDeTeste123');
   await page.click('#testar');
   await page.waitForFunction(() => document.getElementById('resultado').textContent.startsWith('Funcionou'), null, { timeout: 15000 });
-  conferir((await page.innerText('#resultado')).includes('so_emote: boa noite'), 'testar: mostra que funcionou, com exemplo');
+  conferir((await page.innerText('#resultado')).includes('bia: boa noite'), 'testar: mostra que funcionou, com exemplo');
   status = 400;
   await page.click('#testar');
   await page.waitForFunction(() => document.getElementById('resultado').textContent.includes('recusada'), null, { timeout: 15000 });
