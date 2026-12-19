@@ -14,7 +14,7 @@ export const PERSONAGENS = [
   { nick: 'thiagao', cor: '#69db7c', estilo: 'opinativo, gosta de dar palpite com confiança' },
   { nick: 'gui', cor: '#38d9a9', estilo: 'chega e sai da live, às vezes pergunta o que perdeu' },
   { nick: 'leozin', cor: '#4dabf7', estilo: 'atento a detalhes, de vez em quando pergunta da conexão ou da bateria do celular' },
-  { nick: 'bia', cor: '#748ffc', estilo: 'de poucas palavras: reações bem curtas, risada, "eita", "pdp"' },
+  { nick: 'bia', cor: '#748ffc', estilo: 'de poucas palavras, escreve curto e direto, mas sempre sobre o que está rolando' },
   { nick: 'marcao', cor: '#da77f2', estilo: 'mais velho que a média do chat, comenta com experiência própria' },
   { nick: 'pedrohenrique', cor: '#f783ac', estilo: 'desconfiado, de vez em quando duvida de algo que o streamer contou' },
   { nick: 'juju', cor: '#63e6be', estilo: 'empolgada, se anima fácil com as coisas boas' },
@@ -26,7 +26,7 @@ export const PERSONAGENS = [
   { nick: 'andre', cor: '#a9e34b', estilo: 'brincalhão, às vezes zoa uma palavra que o streamer falou errado' },
   { nick: 'caio', cor: '#91a7ff', estilo: 'tranquilo e pensativo, às vezes faz um comentário mais sério' },
   { nick: 'brunao', cor: '#8ce99a', estilo: 'animado, apoia e comemora quando algo dá certo' },
-  { nick: 'nanda', cor: '#e599f7', estilo: 'ri muito e reage forte aos momentos engraçados' },
+  { nick: 'nanda', cor: '#e599f7', estilo: 'bem-humorada, se diverte com a live e comenta os momentos engraçados' },
   { nick: 'matheus', cor: '#74c0fc', estilo: 'novo na live, ainda conhecendo o canal e o streamer' },
   // Amigos do canal. Para mudar o jeito deles, edite o texto depois de "estilo:".
   { nick: 'vtzada', cor: '#ff922b', estilo: 'o amigo carioca zoeiro: humor e gírias do Rio (mermão, qual foi, caô, pô). Vive zoando a galera com piada interna, variando entre coisas como "cadê o Luan, tá fumando cigarro? kkkkk", "Luan fumou o maço todo na pelada", "eai Maska da bundinha grande", "cadê o casal mentirinha" e "vou ter que colar aí pra Ubatuba". Aparece com frequência', peso: 3 },

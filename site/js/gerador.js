@@ -53,7 +53,7 @@ const RESUMO_MAX = 600;
 // modo 'conversa': o streamer está quieto e o chat conversa entre si.
 export function montarPrompt({
   modo = 'reacao', fala = '', contexto = '', resumo = '', historico = [], ajustes,
-  ativos = PERSONAGENS, recemChegados = [], pedirResumo = false, silencio = false,
+  ativos = PERSONAGENS, recemChegados = [], pedirResumo = false, silencio = false, descansar = [],
 }) {
   const assuntos = ajustes.assuntos?.length
     ? `Nunca fale sobre: ${ajustes.assuntos.join('; ')}.`
@@ -71,7 +71,9 @@ export function montarPrompt({
     '- Você NÃO vê a imagem, só o que ele fala. Nunca afirme ter visto algo que ele não disse; no lugar disso, pergunte ou peça para mostrar.',
     '- A transcrição pode pegar a voz de outras pessoas (amigos, atendente, gente na rua) misturada com a dele: entenda pelo contexto quem falou, e o chat pode reagir a essas pessoas também.',
     '- Se a fala do streamer responde a uma pergunta ou comentário de alguém do histórico, ou cita o nick de alguém, essa pessoa reage à resposta (agradece, comenta, emenda) e os outros podem entrar no assunto.',
-    '- O chat lembra do que já rolou na live (veja a memória) e de vez em quando puxa isso de volta, como piada interna.',
+    '- A memória da live diz onde ele está e o que está fazendo: ele CONTINUA lá até dizer que saiu, mesmo que não repita. Comente e pergunte coisas desse lugar e desse momento, e nunca pergunte o que a memória já responde (onde está, com quem).',
+    '- O chat lembra do que já rolou na live e de vez em quando puxa isso de volta, como piada interna.',
+    '- Ninguém repete a própria reação. Veja no histórico a última mensagem de cada pessoa: se foi risada ou reação curta ("eita", "kkkk", "boa"), agora ela escreve algo com conteúdo ou fica quieta. Nenhuma expressão vira bordão de alguém.',
     '- Todo mundo ali é espectador comum. O jeito de cada um é só um tempero: na maioria das mensagens a pessoa só reage ao que o streamer disse, como qualquer um faria. A mania da pessoa aparece raramente e nunca duas vezes seguidas; olhe o histórico e não repita o que alguém já fez.',
     '- Tudo tem a ver com o que está acontecendo na live. Nada de comentário aleatório, filosofia, pedido de clipe ou assunto que surge do nada.',
     '- Nem todo mundo reage a tudo. Fala banal ganha 1 ou 2 reações curtinhas; fala engraçada, polêmica ou surpreendente ganha mais gente.',
@@ -97,7 +99,10 @@ export function montarPrompt({
   const chegaram = recemChegados.length
     ? `\nAcabaram de entrar no chat (podem cumprimentar ou perguntar o que rolou): ${recemChegados.map((p) => p.nick).join(', ')}.`
     : '';
-  const quem = `Quem está ativo no chat agora (use somente estes nicks):\n${ativos.map(linhaPersonagem).join('\n')}${chegaram}`;
+  const quietos = descansar.length
+    ? `\nJá falaram bastante agora há pouco (desta vez ficam quietos, a não ser que o streamer fale com eles): ${descansar.join(', ')}.`
+    : '';
+  const quem = `Quem está ativo no chat agora (use somente estes nicks):\n${ativos.map(linhaPersonagem).join('\n')}${chegaram}${quietos}`;
   const memoria = resumo ? `\n\nMemória da live até agora:\n<resumo>\n${resumo}\n</resumo>` : '';
   const recentes = historico.map((m) => `${m.nick}: ${m.texto}`).join('\n') || '(vazio)';
   const antes = contexto
@@ -110,7 +115,7 @@ export function montarPrompt({
     ? `${antes}O streamer está quieto agora. O chat conversa entre si: escreva de 1 a 3 mensagens que continuam um assunto que já estava rolando no chat, comentam algo que ele falou antes ou perguntam algo sobre o rolê. Nada de assunto novo do nada. Não invente que ele disse algo novo.${sumiu} Use "clima": "normal" e "forca": 0.`
     : `${antes}O streamer acabou de falar:\n<fala>\n${fala}\n</fala>\nEscreva as reações do chat à fala nova (de 1 a ${maximo} mensagens, quantas fizer sentido).`;
   const guardar = pedirResumo
-    ? '\nInclua também no JSON o campo "resumo": até 500 caracteres com a memória atualizada da live (onde ele está, o que está fazendo, com quem, o que já aconteceu de marcante e as piadas internas do chat), juntando a memória anterior com o que é novo.'
+    ? '\nInclua também no JSON o campo "resumo": até 500 caracteres com a memória atualizada da live. Comece por "Agora: " com onde ele está, o que está fazendo e com quem (mantenha o lugar da memória anterior se ele não disse que saiu); depois, o que já aconteceu de marcante e as piadas internas do chat.'
     : '';
   const user = `${quem}${memoria}\n\nÚltimas mensagens do chat:\n<chat>\n${recentes}\n</chat>\n\n${pedido}${guardar}`;
   return { system, user };

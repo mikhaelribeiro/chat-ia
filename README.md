@@ -29,9 +29,9 @@ O que deixa o chat com cara de chat de verdade:
 - **É chat de live IRL**: comenta o rolê, pergunta onde você está e pra onde vai,
   pede pra mostrar a vista ou a comida, dá dica de lugar. A IA sabe que não vê a
   imagem, então pergunta em vez de inventar o que apareceu.
-- **Memória da live**: a cada 2 minutos a IA atualiza um resumo do que já rolou
+- **Memória da live**: desde a sua primeira fala a IA guarda um resumo, atualizado a cada minuto, do que já rolou
   (onde você está, com quem, o que aconteceu, piadas internas) e o chat puxa isso
-  de volta mais tarde.
+  de volta mais tarde. Você continua onde disse que estava até dizer que saiu.
 - **Você respondeu alguém do chat?** Essa pessoa reage à sua resposta.
 - **Ondas por tipo de momento**: engraçado (kkkk), susto ("EITA", "mds"), vitória
   ("BOAAA") e vergonha ("F"). Em momento forte o chat acelera.
@@ -119,7 +119,7 @@ típicas, o que mais diferencia a voz de cada um) e `peso` (aparece mais). Publi
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (117 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (120 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O

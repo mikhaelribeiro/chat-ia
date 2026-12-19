@@ -74,6 +74,12 @@ test('montarPrompt: leva a memória da live e só pede para atualizá-la quando 
   assert.ok(com.includes('<resumo>\nestá na praia do Tenório\n</resumo>'));
   assert.ok(com.includes('campo "resumo"'));
 });
+test('montarPrompt: ele continua onde disse que estava, e ninguém repete a própria reação', () => {
+  const { system, user } = montarPrompt({ fala: 'x', ajustes: A, descansar: ['bia'] });
+  assert.ok(system.includes('ele CONTINUA lá até dizer que saiu'));
+  assert.ok(system.includes('Ninguém repete a própria reação'));
+  assert.ok(user.includes('desta vez ficam quietos, a não ser que o streamer fale com eles): bia.'));
+});
 test('montarPrompt: silêncio longo deixa alguém estranhar, só na conversa', () => {
   assert.ok(montarPrompt({ modo: 'conversa', ajustes: A, silencio: true }).user.includes('sem falar há um bom tempo'));
   assert.ok(!montarPrompt({ modo: 'conversa', ajustes: A }).user.includes('sem falar há um bom tempo'));

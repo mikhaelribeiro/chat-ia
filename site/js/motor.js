@@ -21,7 +21,7 @@ const HISTORICO_MAX = 30;
 const CONTEXTO_MAX = 1200;
 const FALHAS_PARA_AVISAR = 3;
 const SOBRAS_MAX = 2;            // reações antigas que continuam na fila quando chega fala nova
-const RESUMO_CADA_MS = 120_000;  // de quanto em quanto tempo a IA atualiza a memória da live
+const RESUMO_CADA_MS = 60_000;   // de quanto em quanto tempo a IA atualiza a memória da live
 const SILENCIO_MS = 90_000;      // streamer calado esse tempo: alguém do chat estranha
 
 // Reações curtas que outras pessoas do chat mandam conforme o tipo do momento.
@@ -33,6 +33,12 @@ const ONDAS = {
 
 const RISADA = /^(k{3,}|(ks){2,}|(rs){2,}|(ha){2,})/i;
 const FINAIS_DE_RISADA = ['', '', '', '', ' mds', ' socorro', ' ele', ' n aguento', ' pdp', ' kkkk'];
+
+// Compara mensagens ignorando maiúsculas, acentos, pontuação e letras repetidas ("eita kkkkk" = "EITA kkk").
+const essencia = (texto) => texto.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(.)\1+/g, '$1');
+// Reação curta, sem conteúdo: risada, "eita", "boa", "F"...
+const ehReacao = (texto) => RISADA.test(texto) || essencia(texto).length <= 8;
+const FALOU_DEMAIS = 3;          // mensagens entre as 10 últimas para a pessoa descansar
 
 export function criarRisada(sorteio = Math.random) {
   const tamanho = 4 + Math.floor(sorteio() * 11);
@@ -90,6 +96,31 @@ export function criarMotor({
     if (historico.length > HISTORICO_MAX) historico.splice(0, historico.length - HISTORICO_MAX);
   }
 
+  // Últimas mensagens de uma pessoa, contando as que ainda estão na fila.
+  const ultimasDe = (nick, extras = []) => [...historico, ...fila.map((x) => x.mensagem), ...extras]
+    .filter((m) => m.nick === nick).slice(-3).map((m) => m.texto);
+
+  // Tira o que soaria como bordão: a pessoa repetindo o que já disse, ou mandando
+  // duas reações curtas seguidas ("eita kkkk" e depois "kkkkk").
+  function semRepeticao(mensagens) {
+    const aceitas = [];
+    for (const m of mensagens) {
+      const ultimas = ultimasDe(m.nick, aceitas);
+      const anterior = ultimas.at(-1);
+      if (ultimas.some((t) => essencia(t) === essencia(m.texto))) continue;
+      if (anterior !== undefined && ehReacao(anterior) && ehReacao(m.texto)) continue;
+      aceitas.push(m);
+    }
+    return aceitas;
+  }
+
+  // Quem mais falou nas últimas mensagens dá vez aos outros.
+  function quemDescansa() {
+    const conta = new Map();
+    for (const m of historico.slice(-10)) conta.set(m.nick, (conta.get(m.nick) ?? 0) + 1);
+    return elenco.ativos().map((p) => p.nick).filter((n) => (conta.get(n) ?? 0) >= FALOU_DEMAIS);
+  }
+
   // Em momento forte, outras pessoas do chat reagem junto: risada, susto, comemoração ou "F".
   function comOnda(mensagens, clima, forca) {
     if (clima === 'normal') return mensagens;
@@ -100,7 +131,8 @@ export function criarMotor({
     const lote = [...mensagens];
     const ativos = elenco.ativos();
     const falaram = new Set(mensagens.map((m) => m.nick));
-    const livres = ativos.filter((p) => !falaram.has(p.nick));
+    // Só entra na onda quem não falou agora e cuja última mensagem não foi outra reação curta.
+    const livres = ativos.filter((p) => !falaram.has(p.nick) && !ehReacao(ultimasDe(p.nick).at(-1) ?? 'mensagem com conteúdo'));
     const opcoes = [...(ONDAS[clima] ?? [])];
     const reacao = () => {
       // Vergonha mistura "F" com risada; graça é só risada.
@@ -108,9 +140,8 @@ export function criarMotor({
       return opcoes.splice(Math.floor(sorteio() * opcoes.length), 1)[0];
     };
     for (let i = 0; i < desejadas; i++) {
-      const fonte = livres.length ? livres : ativos;
-      const p = fonte.splice(Math.floor(sorteio() * fonte.length), 1)[0] ?? ativos[0];
-      if (!p) break;
+      if (!livres.length) break;
+      const p = livres.splice(Math.floor(sorteio() * livres.length), 1)[0];
       const onde = Math.floor(sorteio() * (Math.ceil(lote.length / 2) + 1));
       lote.splice(onde, 0, { nick: p.nick, cor: p.cor, texto: reacao(), ia: true });
     }
@@ -119,10 +150,6 @@ export function criarMotor({
 
   function agendar(mensagens, tipo, forca = 0) {
     if (!mensagens.length) return;
-    if (tipo === 'reacao') {
-      // O assunto mudou: some a conversa solta e só sobram as reações mais próximas.
-      fila = fila.filter((x) => x.tipo === 'reacao').slice(0, SOBRAS_MAX);
-    }
     // Momento forte: o chat acelera.
     const media = nivel(PAUSA_MEDIA_MS) * (forca >= 3 ? 0.5 : forca === 2 ? 0.75 : 1);
     const inicio = agora();
@@ -161,7 +188,8 @@ export function criarMotor({
       ultimaFalaEm = agora();
       estranhouSilencio = false;
     }
-    const pedirResumo = modo === 'reacao' && contexto.length > 0 && agora() - resumoPedidoEm >= RESUMO_CADA_MS;
+    // A memória nasce já na primeira fala e depois é atualizada a cada minuto.
+    const pedirResumo = modo === 'reacao' && Boolean(fala) && (!resumo || agora() - resumoPedidoEm >= RESUMO_CADA_MS);
     if (pedirResumo) resumoPedidoEm = agora();
     const silencio = modo === 'conversa' && teveFala && !estranhouSilencio && agora() - ultimaFalaEm >= SILENCIO_MS;
     if (silencio) estranhouSilencio = true;
@@ -175,6 +203,7 @@ export function criarMotor({
         resumo,
         pedirResumo,
         silencio,
+        descansar: quemDescansa(),
         historico: [...historico],
         ajustes,
         ativos: elenco.ativos(),
@@ -206,7 +235,12 @@ export function criarMotor({
       aoFalha(false);
     }
     if (parado) return;
-    agendar(modo === 'reacao' ? comOnda(mensagens, clima, forca) : mensagens, modo, forca);
+    if (modo === 'reacao' && mensagens.length) {
+      // O assunto mudou: some a conversa solta e só sobram as reações mais próximas.
+      fila = fila.filter((x) => x.tipo === 'reacao').slice(0, SOBRAS_MAX);
+    }
+    const limpas = semRepeticao(mensagens);
+    agendar(modo === 'reacao' ? comOnda(limpas, clima, forca) : limpas, modo, forca);
   }
 
   async function ciclo() {

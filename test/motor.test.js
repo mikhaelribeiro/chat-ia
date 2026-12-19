@@ -156,13 +156,13 @@ test('risadas variam de tamanho e jeito', () => {
 });
 
 test('fala nova tira da fila a conversa solta e quase todas as reações antigas', async () => {
-  const t = montar({ respostas: [lote(['a1', 'a2', 'a3', 'a4', 'a5', 'a6']), lote(['b1'])] });
+  const t = montar({ respostas: [lote(['a1', 'a2', 'a3', 'a4', 'a5', 'a6'].map((x) => x + ' reação antiga')), lote(['b1 reação nova'])] });
   t.falar('um'); t.motor.fimDeFrase(); await t.motor.ciclo();
   t.avancar(ENTRE_PEDIDOS_S[2] * 1000);
   t.falar('dois'); t.motor.fimDeFrase(); await t.motor.ciclo();
   await t.rodar(20_000);
   const textos = t.emitidas.map((m) => m.texto);
-  assert.ok(textos.includes('b1'));
+  assert.ok(textos.includes('b1 reação nova'));
   assert.ok(textos.filter((x) => x.startsWith('a')).length <= 2, textos.join(','));
 });
 
@@ -306,11 +306,11 @@ test('momento forte faz o chat sair mais rápido', async () => {
   assert.ok(await duracao(3) < await duracao(0));
 });
 
-test('memória da live: pedida a cada 2 minutos, guardada e enviada nos pedidos seguintes', async () => {
+test('memória da live: pedida desde a primeira fala, guardada e depois atualizada a cada minuto', async () => {
   const t = montar({ respostas: [lote([]), { ...lote([]), resumo: 'está na praia com o Luan' }, lote([])] });
   t.falar('cheguei na praia'); t.motor.fimDeFrase(); await t.motor.ciclo();
-  assert.equal(t.chamadas[0].pedirResumo, false);
-  t.avancar(125_000);
+  assert.equal(t.chamadas[0].pedirResumo, true);
+  t.avancar(20_000);
   t.falar('o Luan chegou'); t.motor.fimDeFrase(); await t.motor.ciclo();
   assert.equal(t.chamadas[1].pedirResumo, true);
   assert.equal(t.motor.memoria(), 'está na praia com o Luan');
@@ -318,6 +318,33 @@ test('memória da live: pedida a cada 2 minutos, guardada e enviada nos pedidos 
   t.falar('vamos comer'); t.motor.fimDeFrase(); await t.motor.ciclo();
   assert.equal(t.chamadas[2].resumo, 'está na praia com o Luan');
   assert.equal(t.chamadas[2].pedirResumo, false);
+  t.avancar(61_000);
+  t.falar('que sol'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.equal(t.chamadas[3].pedirResumo, true);
+});
+
+test('ninguém vira bordão: a mesma pessoa não repete a mensagem nem manda duas reações curtas seguidas', async () => {
+  const bia = (texto) => msg(texto, 'bia');
+  const t = montar({ respostas: [
+    { mensagens: [bia('eita kkkkkk')], clima: 'normal', forca: 0 },
+    { mensagens: [bia('EITA kkk'), bia('kkkkkkkk'), msg('que praia linda', 'luana')], clima: 'normal', forca: 0 },
+    { mensagens: [bia('essa água tá gelada né'), bia('Essa água tá gelada, né?')], clima: 'normal', forca: 0 },
+  ] });
+  for (const fala of ['um', 'dois', 'três']) {
+    t.falar(fala); t.motor.fimDeFrase(); await t.motor.ciclo();
+    await t.rodar(12_000);
+  }
+  assert.deepEqual(t.emitidas.map((m) => m.texto), ['eita kkkkkk', 'que praia linda', 'essa água tá gelada né']);
+});
+
+test('quem falou demais nas últimas mensagens é avisado para descansar', async () => {
+  const t = montar();
+  const nick = (await (async () => { t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo(); return t.chamadas[0].ativos[0].nick; })());
+  assert.deepEqual(t.chamadas[0].descansar, []);
+  for (const texto of ['uma coisa bem comprida', 'outra coisa bem comprida', 'mais uma coisa comprida']) t.motor.registrarReal({ nick, texto });
+  t.avancar(10_000);
+  t.falar('e aí'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.deepEqual(t.chamadas[1].descansar, [nick]);
 });
 
 test('silêncio longo depois de uma fala: o chat estranha uma vez só', async () => {
