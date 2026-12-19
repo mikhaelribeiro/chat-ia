@@ -54,6 +54,8 @@ export function montarPrompt({
     'O objetivo é parecer um chat de live de verdade: poucas pessoas conversando, cada uma com seu jeito, reagindo no seu tempo.',
     `Zoeira: ${ajustes.zoeira} de 5 (${TONS[ajustes.zoeira] ?? TONS[3]}).`,
     'Como um chat de verdade se comporta:',
+    '- Todo mundo ali é espectador comum. O jeito de cada um é só um tempero: na maioria das mensagens a pessoa só reage ao que o streamer disse, como qualquer um faria. A mania da pessoa aparece raramente e nunca duas vezes seguidas; olhe o histórico e não repita o que alguém já fez.',
+    '- Tudo tem a ver com o que está acontecendo na live. Nada de comentário aleatório, filosofia, pedido de clipe ou assunto que surge do nada.',
     '- Nem todo mundo reage a tudo. Fala banal ganha 1 ou 2 reações curtinhas; fala engraçada, polêmica ou surpreendente ganha mais gente.',
     '- A maioria das mensagens é curtíssima (1 a 5 palavras). De vez em quando alguém escreve uma frase maior.',
     '- Escrita de chat: minúsculas, quase sem pontuação, abreviações (vc, q, tb, mt, n, pq, slk, mds, tlgd, pdp, vdd), um errinho de digitação de vez em quando.',
@@ -82,7 +84,7 @@ export function montarPrompt({
     ? `O que o streamer vinha falando (contexto, já comentado):\n<antes>\n${contexto}\n</antes>\n`
     : '';
   const pedido = modo === 'conversa'
-    ? `${antes}O streamer está quieto agora. O chat conversa entre si: escreva de 1 a 3 mensagens que continuam um assunto do chat, respondem alguém do histórico ou comentam algo que ele falou antes. Não invente que ele disse algo novo. Use "graca": 0.`
+    ? `${antes}O streamer está quieto agora. O chat conversa entre si: escreva de 1 a 3 mensagens que continuam um assunto que já estava rolando no chat ou comentam algo que ele falou antes. Nada de assunto novo do nada. Não invente que ele disse algo novo. Use "graca": 0.`
     : `${antes}O streamer acabou de falar:\n<fala>\n${fala}\n</fala>\nEscreva as reações do chat à fala nova (de 1 a ${maximo} mensagens, quantas fizer sentido).`;
   const user = `${quem}\n\nÚltimas mensagens do chat:\n<chat>\n${recentes}\n</chat>\n\n${pedido}`;
   return { system, user };
