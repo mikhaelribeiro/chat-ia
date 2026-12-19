@@ -171,7 +171,7 @@ const motor = criarMotor({
   aoFalha: (emFalha) => avisar(emFalha ? 'IA sem resposta — tentando de novo' : ''),
   aoEvento: (tipo, d) => {
     if (tipo === 'pedido') estado.ia = d.modo === 'conversa' ? 'pedindo conversa entre o chat…' : `pedindo reação a ${d.fala.length} letras…`;
-    if (tipo === 'resposta') estado.ia = `respondeu ${d.quantas} mensagem(ns), graça ${d.graca}, às ${hora()}`;
+    if (tipo === 'resposta') estado.ia = `respondeu ${d.quantas} mensagem(ns), momento ${d.clima} ${d.forca}, às ${hora()}`;
     if (tipo === 'falha') estado.ia = `FALHOU às ${hora()}: ${d.motivo}`;
     diagnosticar();
   },

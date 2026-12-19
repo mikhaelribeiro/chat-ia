@@ -2,6 +2,8 @@
 // O "estilo" é a instrução que a IA segue para escrever como aquele personagem.
 // Escreva o estilo como um traço leve da pessoa, não como bordão: a IA usa o
 // estilo como tempero, e na maioria das mensagens a pessoa só reage ao que foi dito.
+// "exemplos" (opcional): 2 ou 3 mensagens típicas da pessoa, ex.: exemplos: ['coé parça', 'tu é jão?'].
+// É o que mais ajuda a IA a dar uma voz diferente para cada um.
 // "peso" (opcional, padrão 1): quanto maior, mais vezes a pessoa está ativa no chat
 // e menos ela sai. Só umas 6 pessoas ficam ativas por vez, e elas vão revezando.
 
@@ -11,7 +13,7 @@ export const PERSONAGENS = [
   { nick: 'rafamoura', cor: '#ffd43b', estilo: 'curioso, às vezes pergunta algo sobre o que foi dito' },
   { nick: 'thiagao', cor: '#69db7c', estilo: 'opinativo, gosta de dar palpite com confiança' },
   { nick: 'gui', cor: '#38d9a9', estilo: 'chega e sai da live, às vezes pergunta o que perdeu' },
-  { nick: 'leozin', cor: '#4dabf7', estilo: 'atento a detalhes, de vez em quando comenta áudio ou imagem se algo parecer estranho' },
+  { nick: 'leozin', cor: '#4dabf7', estilo: 'atento a detalhes, de vez em quando pergunta da conexão ou da bateria do celular' },
   { nick: 'bia', cor: '#748ffc', estilo: 'de poucas palavras: reações bem curtas, risada, "eita", "pdp"' },
   { nick: 'marcao', cor: '#da77f2', estilo: 'mais velho que a média do chat, comenta com experiência própria' },
   { nick: 'pedrohenrique', cor: '#f783ac', estilo: 'desconfiado, de vez em quando duvida de algo que o streamer contou' },

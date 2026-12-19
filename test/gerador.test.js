@@ -46,13 +46,41 @@ test('montarPrompt pede mais mensagens quando o movimento é maior', () => {
   assert.ok(p(5).user.includes('de 1 a 10 mensagens'));
   assert.ok(p(5).system.includes('No máximo 10 mensagens'));
 });
-test('lerResposta aceita o formato com graça e limita a graça entre 0 e 3', () => {
-  const r = lerResposta(JSON.stringify({ graca: 2, mensagens: [{ nick: P0.nick, texto: 'kkkkk' }] }), A);
-  assert.equal(r.graca, 2);
-  assert.deepEqual(r.mensagens.map((m) => m.texto), ['kkkkk']);
-  assert.equal(lerResposta(JSON.stringify({ graca: 9, mensagens: [] }), A).graca, 3);
-  assert.equal(lerResposta(JSON.stringify({ graca: 'x', mensagens: [] }), A).graca, 0);
-  assert.equal(lerResposta(json([{ nick: P0.nick, texto: 'oi' }]), A).graca, 0);
+test('lerResposta lê clima, força e memória, e aceita o formato antigo com graça', () => {
+  const r = lerResposta(JSON.stringify({ clima: 'susto', forca: 2, resumo: 'na praia <b>grande</b>', mensagens: [{ nick: P0.nick, texto: 'eita' }] }), A);
+  assert.equal(r.clima, 'susto');
+  assert.equal(r.forca, 2);
+  assert.equal(r.resumo, 'na praia b grande /b');
+  assert.deepEqual(r.mensagens.map((m) => m.texto), ['eita']);
+  assert.equal(lerResposta(JSON.stringify({ clima: 'vitoria', forca: 9, mensagens: [] }), A).forca, 3);
+  assert.equal(lerResposta(JSON.stringify({ clima: 'inventado', forca: 2, mensagens: [] }), A).clima, 'normal');
+  assert.equal(lerResposta(JSON.stringify({ resumo: 'x'.repeat(900), mensagens: [] }), A).resumo.length, 600);
+  const antigo = lerResposta(JSON.stringify({ graca: 2, mensagens: [] }), A);
+  assert.deepEqual([antigo.clima, antigo.forca], ['engracado', 2]);
+  const lista = lerResposta(json([{ nick: P0.nick, texto: 'oi' }]), A);
+  assert.deepEqual([lista.clima, lista.forca, lista.resumo], ['normal', 0, '']);
+});
+test('montarPrompt: é live IRL, sem ver a imagem, e reage quando o streamer responde alguém', () => {
+  const { system } = montarPrompt({ fala: 'x', ajustes: A });
+  assert.ok(system.includes('live IRL'));
+  assert.ok(system.includes('Você NÃO vê a imagem'));
+  assert.ok(system.includes('responde a uma pergunta ou comentário de alguém do histórico'));
+  assert.ok(system.includes('que incomode desconhecidos'));
+});
+test('montarPrompt: leva a memória da live e só pede para atualizá-la quando mandado', () => {
+  const sem = montarPrompt({ fala: 'x', ajustes: A }).user;
+  assert.ok(!sem.includes('<resumo>') && !sem.includes('campo "resumo"'));
+  const com = montarPrompt({ fala: 'x', ajustes: A, resumo: 'está na praia do Tenório', pedirResumo: true }).user;
+  assert.ok(com.includes('<resumo>\nestá na praia do Tenório\n</resumo>'));
+  assert.ok(com.includes('campo "resumo"'));
+});
+test('montarPrompt: silêncio longo deixa alguém estranhar, só na conversa', () => {
+  assert.ok(montarPrompt({ modo: 'conversa', ajustes: A, silencio: true }).user.includes('sem falar há um bom tempo'));
+  assert.ok(!montarPrompt({ modo: 'conversa', ajustes: A }).user.includes('sem falar há um bom tempo'));
+});
+test('montarPrompt: exemplos do personagem entram na descrição dele', () => {
+  const { user } = montarPrompt({ fala: 'x', ajustes: A, ativos: [{ ...P0, exemplos: ['coé parça'] }] });
+  assert.ok(user.includes('"coé parça"'));
 });
 test('lerResposta deixa a mesma pessoa mandar no máximo duas seguidas', () => {
   const r = lerResposta(json([1, 2, 3].map((i) => ({ nick: P0.nick, texto: 'm' + i }))), A);
@@ -187,8 +215,8 @@ test('criarGerador rejeita com ErroDeChave em 401 e 403, sem a chave na mensagem
 test('criarGeradorDemo devolve de 1 a 3 mensagens de personagens, marcadas como IA', async () => {
   const g = criarGeradorDemo();
   for (let i = 0; i < 20; i++) {
-    const { mensagens: r, graca } = await g.gerar(pedido);
-    assert.ok(graca >= 0 && graca <= 3);
+    const { mensagens: r, forca } = await g.gerar(pedido);
+    assert.ok(forca >= 0 && forca <= 3);
     assert.ok(r.length >= 1 && r.length <= 3);
     for (const m of r) {
       assert.ok(PERSONAGENS.some((p) => p.nick === m.nick && p.cor === m.cor));

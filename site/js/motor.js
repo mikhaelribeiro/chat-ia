@@ -21,6 +21,15 @@ const HISTORICO_MAX = 30;
 const CONTEXTO_MAX = 1200;
 const FALHAS_PARA_AVISAR = 3;
 const SOBRAS_MAX = 2;            // reações antigas que continuam na fila quando chega fala nova
+const RESUMO_CADA_MS = 120_000;  // de quanto em quanto tempo a IA atualiza a memória da live
+const SILENCIO_MS = 90_000;      // streamer calado esse tempo: alguém do chat estranha
+
+// Reações curtas que outras pessoas do chat mandam conforme o tipo do momento.
+const ONDAS = {
+  susto: ['EITA', 'eita', 'mds', 'oxi', 'q isso', 'QUE ISSO', 'caraca', 'vixi', 'meu deus', 'slk'],
+  vitoria: ['BOAAA', 'aeeee', 'boa', 'brabo', 'AEEEE', 'é isso', 'monstro', 'boa demais', 'ai sim'],
+  vergonha: ['F', 'vish', 'q vergonha kkkk', 'F no chat', 'q mico kkkkk', 'passou vergonha', 'kkkkkk tadinho'],
+};
 
 const RISADA = /^(k{3,}|(ks){2,}|(rs){2,}|(ha){2,})/i;
 const FINAIS_DE_RISADA = ['', '', '', '', ' mds', ' socorro', ' ele', ' n aguento', ' pdp', ' kkkk'];
@@ -64,6 +73,11 @@ export function criarMotor({
   let ultimoPedido = -Infinity;
   let ultimoMovimento = agora();   // última fala, pedido ou mensagem
   let timers = [];
+  let resumo = '';                 // memória da live, escrita pela IA
+  let resumoPedidoEm = agora();
+  let teveFala = false;
+  let ultimaFalaEm = agora();
+  let estranhouSilencio = false;
 
   const sortearConversa = () => (conversaS ?? nivel(CONVERSA_S)) * 1000 * (0.7 + sorteio() * 0.6);
   let esperaConversa = sortearConversa();
@@ -76,33 +90,41 @@ export function criarMotor({
     if (historico.length > HISTORICO_MAX) historico.splice(0, historico.length - HISTORICO_MAX);
   }
 
-  // Quando a fala foi engraçada, outras pessoas do chat mandam risada.
-  function comRisadas(mensagens, graca) {
+  // Em momento forte, outras pessoas do chat reagem junto: risada, susto, comemoração ou "F".
+  function comOnda(mensagens, clima, forca) {
+    if (clima === 'normal') return mensagens;
     const r = sorteio();
-    let desejadas = graca >= 3 ? 2 + Math.floor(r * 2) : graca === 2 ? 1 + Math.floor(r * 2) : graca === 1 && r < 0.35 ? 1 : 0;
-    desejadas -= Math.floor(mensagens.filter((m) => RISADA.test(m.texto)).length / 2);
+    let desejadas = forca >= 3 ? 2 + Math.floor(r * 2) : forca === 2 ? 1 + Math.floor(r * 2) : forca === 1 && r < 0.35 ? 1 : 0;
+    if (clima === 'engracado') desejadas -= Math.floor(mensagens.filter((m) => RISADA.test(m.texto)).length / 2);
     if (desejadas <= 0) return mensagens;
     const lote = [...mensagens];
     const ativos = elenco.ativos();
     const falaram = new Set(mensagens.map((m) => m.nick));
     const livres = ativos.filter((p) => !falaram.has(p.nick));
+    const opcoes = [...(ONDAS[clima] ?? [])];
+    const reacao = () => {
+      // Vergonha mistura "F" com risada; graça é só risada.
+      if (!opcoes.length || (clima === 'vergonha' && sorteio() < 0.4)) return criarRisada(sorteio);
+      return opcoes.splice(Math.floor(sorteio() * opcoes.length), 1)[0];
+    };
     for (let i = 0; i < desejadas; i++) {
       const fonte = livres.length ? livres : ativos;
       const p = fonte.splice(Math.floor(sorteio() * fonte.length), 1)[0] ?? ativos[0];
       if (!p) break;
       const onde = Math.floor(sorteio() * (Math.ceil(lote.length / 2) + 1));
-      lote.splice(onde, 0, { nick: p.nick, cor: p.cor, texto: criarRisada(sorteio), ia: true });
+      lote.splice(onde, 0, { nick: p.nick, cor: p.cor, texto: reacao(), ia: true });
     }
     return lote;
   }
 
-  function agendar(mensagens, tipo) {
+  function agendar(mensagens, tipo, forca = 0) {
     if (!mensagens.length) return;
     if (tipo === 'reacao') {
       // O assunto mudou: some a conversa solta e só sobram as reações mais próximas.
       fila = fila.filter((x) => x.tipo === 'reacao').slice(0, SOBRAS_MAX);
     }
-    const media = nivel(PAUSA_MEDIA_MS);
+    // Momento forte: o chat acelera.
+    const media = nivel(PAUSA_MEDIA_MS) * (forca >= 3 ? 0.5 : forca === 2 ? 0.75 : 1);
     const inicio = agora();
     // Primeira reação: o tempo de alguém ler/ouvir e começar a digitar.
     let t = tipo === 'reacao' ? 500 + sorteio() * 1500 : sorteio() * 1200;
@@ -134,6 +156,15 @@ export function criarMotor({
     fimDeFrase = false;
     falaDesde = null;
     tamanhoVisto = 0;
+    if (fala) {
+      teveFala = true;
+      ultimaFalaEm = agora();
+      estranhouSilencio = false;
+    }
+    const pedirResumo = modo === 'reacao' && contexto.length > 0 && agora() - resumoPedidoEm >= RESUMO_CADA_MS;
+    if (pedirResumo) resumoPedidoEm = agora();
+    const silencio = modo === 'conversa' && teveFala && !estranhouSilencio && agora() - ultimaFalaEm >= SILENCIO_MS;
+    if (silencio) estranhouSilencio = true;
     aoEvento('pedido', { modo, fala });
     let resposta;
     try {
@@ -141,6 +172,9 @@ export function criarMotor({
         modo,
         fala,
         contexto,
+        resumo,
+        pedirResumo,
+        silencio,
         historico: [...historico],
         ajustes,
         ativos: elenco.ativos(),
@@ -161,15 +195,18 @@ export function criarMotor({
       emCurso = false;
     }
     const mensagens = Array.isArray(resposta) ? resposta : (resposta?.mensagens ?? []);
-    const graca = resposta?.graca ?? 0;
-    aoEvento('resposta', { quantas: mensagens.length, graca });
+    // Aceita também o formato antigo, só com "graca".
+    const forca = resposta?.forca ?? resposta?.graca ?? 0;
+    const clima = resposta?.clima ?? (forca > 0 ? 'engracado' : 'normal');
+    if (resposta?.resumo) resumo = resposta.resumo;
+    aoEvento('resposta', { quantas: mensagens.length, clima, forca });
     falhasSeguidas = 0;
     if (avisouFalha) {
       avisouFalha = false;
       aoFalha(false);
     }
     if (parado) return;
-    agendar(modo === 'reacao' ? comRisadas(mensagens, graca) : mensagens, modo);
+    agendar(modo === 'reacao' ? comOnda(mensagens, clima, forca) : mensagens, modo, forca);
   }
 
   async function ciclo() {
@@ -219,6 +256,7 @@ export function criarMotor({
       ultimoMovimento = agora();
     },
     pendentes: () => fila.length,
+    memoria: () => resumo,
     iniciar() {
       parado = false;
       timers.forEach(clearInterval);

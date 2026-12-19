@@ -269,10 +269,71 @@ test('eventos de diagnóstico: pedido, resposta (com graça) e falha', async () 
   t.falar('de novo'); t.motor.fimDeFrase(); await t.motor.ciclo();
   assert.deepEqual(t.eventos, [
     ['pedido', { modo: 'reacao', fala: 'oi chat' }],
-    ['resposta', { quantas: 2, graca: 1 }],
+    ['resposta', { quantas: 2, clima: 'engracado', forca: 1 }],
     ['pedido', { modo: 'reacao', fala: 'de novo' }],
     ['falha', { motivo: 'status 429' }],
   ]);
+});
+
+const onda = (clima, forca, textos = ['olha isso']) => ({ ...lote(textos), clima, forca, graca: undefined });
+
+test('susto, vitória e vergonha trazem a onda certa de reações', async () => {
+  for (const [clima, padrao] of [['susto', /eita|mds|oxi|isso|caraca|vixi|deus|slk/i], ['vitoria', /boa|ae+|brabo|isso|monstro|sim/i]]) {
+    const t = montar({ respostas: [onda(clima, 3)] });
+    t.falar('aconteceu'); t.motor.fimDeFrase(); await t.motor.ciclo();
+    await t.rodar(20_000);
+    const extras = t.emitidas.filter((m) => m.texto !== 'olha isso');
+    assert.ok(extras.length >= 2, clima);
+    for (const m of extras) assert.match(m.texto, padrao, clima);
+    assert.equal(new Set(extras.map((m) => m.texto)).size, extras.length, 'reação repetida');
+  }
+});
+
+test('momento normal não ganha onda, mesmo com força', async () => {
+  const t = montar({ respostas: [onda('normal', 3)] });
+  t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  await t.rodar(20_000);
+  assert.deepEqual(t.emitidas.map((m) => m.texto), ['olha isso']);
+});
+
+test('momento forte faz o chat sair mais rápido', async () => {
+  const duracao = async (forca) => {
+    const t = montar({ respostas: [onda('normal', forca, ['a', 'b', 'c', 'd', 'e', 'f'])] });
+    t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo();
+    await t.rodar(30_000);
+    return t.emitidas.at(-1).em - t.emitidas[0].em;
+  };
+  assert.ok(await duracao(3) < await duracao(0));
+});
+
+test('memória da live: pedida a cada 2 minutos, guardada e enviada nos pedidos seguintes', async () => {
+  const t = montar({ respostas: [lote([]), { ...lote([]), resumo: 'está na praia com o Luan' }, lote([])] });
+  t.falar('cheguei na praia'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.equal(t.chamadas[0].pedirResumo, false);
+  t.avancar(125_000);
+  t.falar('o Luan chegou'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.equal(t.chamadas[1].pedirResumo, true);
+  assert.equal(t.motor.memoria(), 'está na praia com o Luan');
+  t.avancar(10_000);
+  t.falar('vamos comer'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.equal(t.chamadas[2].resumo, 'está na praia com o Luan');
+  assert.equal(t.chamadas[2].pedirResumo, false);
+});
+
+test('silêncio longo depois de uma fala: o chat estranha uma vez só', async () => {
+  const t = montar({ conversaS: 20 });
+  t.falar('já volto'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  await t.rodar(200_000, 500);
+  const conversas = t.chamadas.filter((c) => c.modo === 'conversa');
+  assert.ok(conversas.length >= 3);
+  assert.equal(conversas.filter((c) => c.silencio).length, 1);
+  assert.equal(conversas[0].silencio, false);              // ainda não deu 90 s
+});
+
+test('sem nenhuma fala ainda, ninguém estranha o silêncio', async () => {
+  const t = montar({ conversaS: 20 });
+  await t.rodar(200_000, 500);
+  assert.ok(t.chamadas.length >= 3 && t.chamadas.every((c) => !c.silencio));
 });
 
 test('elenco: começa com poucas pessoas e troca uma de tempos em tempos', () => {
