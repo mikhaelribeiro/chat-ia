@@ -12,9 +12,9 @@ import { criarElenco } from './elenco.js';
 
 // Tudo por velocidade 1..5.
 export const INTERVALOS_S = [20, 14, 10, 7, 4];        // fala sem pausa: reage no máximo depois disso
-export const ENTRE_PEDIDOS_S = [10, 7, 5, 4, 3];       // mínimo entre dois pedidos de reação
+export const ENTRE_PEDIDOS_S = [12, 9, 7, 5, 4];       // mínimo entre dois pedidos de reação
 export const CONVERSA_S = [45, 32, 24, 17, 12];        // chat quieto há esse tempo: conversa entre si
-export const PAUSA_MEDIA_MS = [2600, 2000, 1500, 1100, 800];
+export const PAUSA_MEDIA_MS = [4200, 3300, 2600, 1800, 1200];
 
 const PAUSA_NA_FALA_MS = 1800;   // fala parada esse tempo conta como fim de frase
 const HISTORICO_MAX = 30;
@@ -173,21 +173,21 @@ export function criarMotor({
     const media = nivel(PAUSA_MEDIA_MS) * (forca >= 3 ? 0.5 : forca === 2 ? 0.75 : 1);
     const inicio = agora();
     // Primeira reação: o tempo de alguém ler/ouvir e começar a digitar.
-    let t = tipo === 'reacao' ? 500 + sorteio() * 1500 : sorteio() * 1200;
+    let t = tipo === 'reacao' ? 1200 + sorteio() * 2300 : 500 + sorteio() * 2000;
     const horarios = [];
     mensagens.forEach((m, i) => {
-      if (i > 0) t += 250 + pausaAleatoria(media);
+      if (i > 0) t += 600 + pausaAleatoria(media);
       // Mensagem longa demora mais para ser digitada; risada sai rápido.
       if (!RISADA.test(m.texto)) t += Math.min(3000, m.texto.length * 35) * (0.2 + sorteio() * 0.5);
       horarios.push(t);
     });
-    // Não deixa o lote se arrastar demais: tudo sai em até ~1,5 ciclo.
-    const teto = nivel(INTERVALOS_S) * 1500;
+    // Não deixa o lote se arrastar demais: tudo sai em até ~3 ciclos.
+    const teto = nivel(INTERVALOS_S) * 3000;
     const fim = horarios[horarios.length - 1];
     const escala = fim > teto ? teto / fim : 1;
     let anterior = -Infinity;
     mensagens.forEach((mensagem, i) => {
-      const quando = Math.max(inicio + horarios[i] * escala, anterior + 250);
+      const quando = Math.max(inicio + horarios[i] * escala, anterior + 500);
       anterior = quando;
       fila.push({ mensagem, quando, tipo });
     });

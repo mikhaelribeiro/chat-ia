@@ -119,25 +119,25 @@ test('as mensagens saem uma por uma, em horários diferentes e irregulares, nunc
   const t = montar({ respostas: [lote(['a', 'b', 'c', 'd', 'e'])] });
   t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo();
   assert.equal(t.emitidas.length, 0);                      // ninguém responde no mesmo instante
-  await t.rodar(20_000);
+  await t.rodar(45_000);
   assert.deepEqual(t.emitidas.map((m) => m.texto), ['a', 'b', 'c', 'd', 'e']);
   const gaps = t.emitidas.slice(1).map((m, i) => m.em - t.emitidas[i].em);
-  for (const g of gaps) assert.ok(g >= 200, `muito junto: ${g}`);
+  for (const g of gaps) assert.ok(g >= 500, `muito junto: ${g}`);
   assert.ok(new Set(gaps).size > 1, 'pausas todas iguais');
-  assert.ok(t.emitidas[0].em - 1_000_000 >= 500, 'primeira saiu rápido demais');
+  assert.ok(t.emitidas[0].em - 1_000_000 >= 1200, 'primeira saiu rápido demais');
 });
 
-test('o lote inteiro sai em até 1,5 ciclo', async () => {
+test('o lote inteiro sai em até 3 ciclos', async () => {
   const t = montar({ respostas: [lote(Array.from({ length: 10 }, (_, i) => 'mensagem bem comprida número ' + i))] });
   t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo();
-  await t.rodar(INTERVALOS_S[2] * 1500 + 3000);
+  await t.rodar(INTERVALOS_S[2] * 3000 + 4000);
   assert.equal(t.emitidas.length, 10);
 });
 
 test('fala engraçada traz risadas de outras pessoas do chat', async () => {
   const t = montar({ respostas: [lote(['mano q isso'], 3)] });
   t.falar('caí da cadeira ao vivo'); t.motor.fimDeFrase(); await t.motor.ciclo();
-  await t.rodar(20_000);
+  await t.rodar(45_000);
   const risadas = t.emitidas.filter((m) => /^(k{3,}|(ks){2,})/i.test(m.texto));
   assert.ok(risadas.length >= 2, JSON.stringify(t.emitidas.map((m) => m.texto)));
   for (const r of risadas) assert.ok(PERSONAGENS.some((p) => p.nick === r.nick && p.cor === r.cor));
@@ -146,7 +146,7 @@ test('fala engraçada traz risadas de outras pessoas do chat', async () => {
 test('fala sem graça não ganha risada extra', async () => {
   const t = montar({ respostas: [lote(['boa'], 0)] });
   t.falar('vou beber água'); t.motor.fimDeFrase(); await t.motor.ciclo();
-  await t.rodar(20_000);
+  await t.rodar(45_000);
   assert.deepEqual(t.emitidas.map((m) => m.texto), ['boa']);
 });
 
@@ -162,7 +162,7 @@ test('fala nova tira da fila a conversa solta e quase todas as reações antigas
   t.falar('um'); t.motor.fimDeFrase(); await t.motor.ciclo();
   t.avancar(ENTRE_PEDIDOS_S[2] * 1000);
   t.falar('dois'); t.motor.fimDeFrase(); await t.motor.ciclo();
-  await t.rodar(20_000);
+  await t.rodar(45_000);
   const textos = t.emitidas.map((m) => m.texto);
   assert.ok(textos.includes('b1 reação nova'));
   assert.ok(textos.filter((x) => x.startsWith('a')).length <= 2, textos.join(','));
@@ -219,7 +219,7 @@ test('gerador que falha ou devolve vazio não derruba o motor', async () => {
     t.falar(fala); t.motor.fimDeFrase(); await t.motor.ciclo();
     await t.rodar(ENTRE_PEDIDOS_S[2] * 1000);
   }
-  await t.rodar(15_000);
+  await t.rodar(40_000);
   assert.ok(t.emitidas.some((m) => m.texto === 'ok'));
 });
 
@@ -283,7 +283,7 @@ test('susto, vitória e vergonha trazem a onda certa de reações', async () => 
   for (const [clima, padrao] of [['susto', /eita|mds|oxi|isso|caraca|vixi|deus|slk/i], ['vitoria', /boa|ae+|brabo|isso|monstro|sim/i]]) {
     const t = montar({ respostas: [onda(clima, 3)] });
     t.falar('aconteceu'); t.motor.fimDeFrase(); await t.motor.ciclo();
-    await t.rodar(20_000);
+    await t.rodar(45_000);
     const extras = t.emitidas.filter((m) => m.texto !== 'olha isso');
     assert.ok(extras.length >= 2, clima);
     for (const m of extras) assert.match(m.texto, padrao, clima);
@@ -294,7 +294,7 @@ test('susto, vitória e vergonha trazem a onda certa de reações', async () => 
 test('momento normal não ganha onda, mesmo com força', async () => {
   const t = montar({ respostas: [onda('normal', 3)] });
   t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo();
-  await t.rodar(20_000);
+  await t.rodar(45_000);
   assert.deepEqual(t.emitidas.map((m) => m.texto), ['olha isso']);
 });
 
@@ -302,7 +302,7 @@ test('momento forte faz o chat sair mais rápido', async () => {
   const duracao = async (forca) => {
     const t = montar({ respostas: [onda('normal', forca, ['a', 'b', 'c', 'd', 'e', 'f'])] });
     t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo();
-    await t.rodar(30_000);
+    await t.rodar(60_000);
     return t.emitidas.at(-1).em - t.emitidas[0].em;
   };
   assert.ok(await duracao(3) < await duracao(0));

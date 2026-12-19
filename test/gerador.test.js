@@ -98,6 +98,13 @@ test('montarPrompt: responder a pessoa real pede 1 ou 2 mensagens com @nick', ()
   assert.ok(user.includes('Uma pessoa real acabou de escrever no chat'));
   assert.ok(!user.includes('O streamer está quieto agora'));
 });
+test('montarPrompt: o chat ensina quando o streamer tem dúvida e faz perguntas de vez em quando', () => {
+  const { system } = montarPrompt({ fala: 'como que eu pinto a parede, alguém sabe?', ajustes: A });
+  assert.ok(system.includes('o chat AJUDA de verdade'));
+  assert.ok(system.includes('cada pessoa sugere uma opção diferente e concreta'));
+  assert.ok(system.includes('manda chamar um profissional'));
+  assert.ok(system.includes('uma pergunta a cada duas ou três rodadas'));
+});
 test('montarPrompt: silêncio longo deixa alguém estranhar, só na conversa', () => {
   assert.ok(montarPrompt({ modo: 'conversa', ajustes: A, silencio: true }).user.includes('sem falar há um bom tempo'));
   assert.ok(!montarPrompt({ modo: 'conversa', ajustes: A }).user.includes('sem falar há um bom tempo'));
