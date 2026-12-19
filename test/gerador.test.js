@@ -80,6 +80,24 @@ test('montarPrompt: ele continua onde disse que estava, e ninguém repete a pró
   assert.ok(system.includes('Ninguém repete a própria reação'));
   assert.ok(user.includes('desta vez ficam quietos, a não ser que o streamer fale com eles): bia.'));
 });
+test('montarPrompt: leva o "sobre", a hora, as pessoas reais e as perguntas em aberto', () => {
+  const { user, system } = montarPrompt({
+    fala: 'x', ajustes: { ...A, sobre: 'Mikhael, de Ubatuba' }, quando: 'sábado, 14h05 (tarde)',
+    reais: ['joao'], perguntas: [{ nick: P0.nick, texto: 'qual praia?' }],
+  });
+  assert.ok(user.includes('<sobre>\nMikhael, de Ubatuba\n</sobre>'));
+  assert.ok(user.includes('Agora, no horário do streamer: sábado, 14h05 (tarde).'));
+  assert.ok(user.includes('Pessoas reais no chat (não são personagens): joao.'));
+  assert.ok(user.includes(`- ${P0.nick}: qual praia?`));
+  assert.ok(system.includes('Nunca escreva no nome delas'));
+  const vazio = montarPrompt({ fala: 'x', ajustes: A }).user;
+  assert.ok(!vazio.includes('<sobre>') && !vazio.includes('Pessoas reais') && !vazio.includes('Perguntas que o chat fez'));
+});
+test('montarPrompt: responder a pessoa real pede 1 ou 2 mensagens com @nick', () => {
+  const { user } = montarPrompt({ modo: 'conversa', ajustes: A, responderReal: true, reais: ['joao'] });
+  assert.ok(user.includes('Uma pessoa real acabou de escrever no chat'));
+  assert.ok(!user.includes('O streamer está quieto agora'));
+});
 test('montarPrompt: silêncio longo deixa alguém estranhar, só na conversa', () => {
   assert.ok(montarPrompt({ modo: 'conversa', ajustes: A, silencio: true }).user.includes('sem falar há um bom tempo'));
   assert.ok(!montarPrompt({ modo: 'conversa', ajustes: A }).user.includes('sem falar há um bom tempo'));

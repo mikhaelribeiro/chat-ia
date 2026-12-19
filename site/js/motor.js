@@ -38,6 +38,20 @@ const FINAIS_DE_RISADA = ['', '', '', '', ' mds', ' socorro', ' ele', ' n aguent
 const essencia = (texto) => texto.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(.)\1+/g, '$1');
 // Reação curta, sem conteúdo: risada, "eita", "boa", "F"...
 const ehReacao = (texto) => RISADA.test(texto) || essencia(texto).length <= 8;
+const PERGUNTAS_MAX = 3;         // perguntas do chat lembradas para ver se o streamer responde
+const PERGUNTA_VALE_MS = 120_000;
+const REAL_ESPERA_MS = 3000;     // tempo de alguém ler a mensagem real antes de responder
+const REAL_CADA_MS = 20_000;     // no máximo uma resposta a gente real nesse intervalo
+const REAIS_MAX = 8;
+
+const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+// "sábado, 14h30 (tarde)", no horário do aparelho.
+export function descreverHora(data) {
+  const h = data.getHours();
+  const periodo = h < 6 ? 'madrugada' : h < 12 ? 'manhã' : h < 18 ? 'tarde' : 'noite';
+  return `${DIAS[data.getDay()]}, ${h}h${String(data.getMinutes()).padStart(2, '0')} (${periodo})`;
+}
+
 const FALOU_DEMAIS = 3;          // mensagens entre as 10 últimas para a pessoa descansar
 
 export function criarRisada(sorteio = Math.random) {
@@ -61,6 +75,7 @@ export function criarMotor({
   agora = () => Date.now(),
   sorteio = Math.random,
   elenco = criarElenco({ agora, sorteio }),
+  aoRegistro = () => {},  // tudo o que acontece, para o registro da live
   conversaS = null,      // força o tempo de quietude antes da conversa (o modo demonstração usa menos)
 }) {
   const nivel = (lista) => lista[(ajustes.velocidade ?? 3) - 1] ?? lista[2];
@@ -84,6 +99,10 @@ export function criarMotor({
   let teveFala = false;
   let ultimaFalaEm = agora();
   let estranhouSilencio = false;
+  let perguntas = [];              // { nick, texto, em, vistas }
+  const reais = [];                // nicks de gente real, os mais recentes no fim
+  let realEm = null;               // quando chegou a mensagem real ainda sem resposta
+  let ultimaRespostaAReal = -Infinity;
 
   const sortearConversa = () => (conversaS ?? nivel(CONVERSA_S)) * 1000 * (0.7 + sorteio() * 0.6);
   let esperaConversa = sortearConversa();
@@ -175,8 +194,9 @@ export function criarMotor({
     fila.sort((a, b) => a.quando - b.quando);
   }
 
-  async function pedir(modo) {
+  async function pedir(modo, { responderReal = false } = {}) {
     emCurso = true;
+    realEm = null;   // qualquer pedido já leva a mensagem real no histórico
     ultimoPedido = agora();
     ultimoMovimento = agora();
     const fala = modo === 'reacao' ? transcricao.tomarNovo() : '';
@@ -193,6 +213,11 @@ export function criarMotor({
     if (pedirResumo) resumoPedidoEm = agora();
     const silencio = modo === 'conversa' && teveFala && !estranhouSilencio && agora() - ultimaFalaEm >= SILENCIO_MS;
     if (silencio) estranhouSilencio = true;
+    // Perguntas do chat que ele pode ter respondido (ou ignorado) nesta fala.
+    perguntas = perguntas.filter((q) => agora() - q.em < PERGUNTA_VALE_MS && q.vistas < 2);
+    const emAberto = modo === 'reacao' ? perguntas.filter((q) => agora() - q.em >= 4000) : [];
+    emAberto.forEach((q) => { q.vistas++; });
+    if (fala) aoRegistro({ tipo: 'fala', texto: fala });
     aoEvento('pedido', { modo, fala });
     let resposta;
     try {
@@ -204,6 +229,10 @@ export function criarMotor({
         pedirResumo,
         silencio,
         descansar: quemDescansa(),
+        quando: descreverHora(new Date(agora())),
+        perguntas: emAberto.map(({ nick, texto }) => ({ nick, texto })),
+        reais: [...reais],
+        responderReal,
         historico: [...historico],
         ajustes,
         ativos: elenco.ativos(),
@@ -227,7 +256,10 @@ export function criarMotor({
     // Aceita também o formato antigo, só com "graca".
     const forca = resposta?.forca ?? resposta?.graca ?? 0;
     const clima = resposta?.clima ?? (forca > 0 ? 'engracado' : 'normal');
-    if (resposta?.resumo) resumo = resposta.resumo;
+    if (resposta?.resumo) {
+      resumo = resposta.resumo;
+      aoRegistro({ tipo: 'memoria', texto: resumo });
+    }
     aoEvento('resposta', { quantas: mensagens.length, clima, forca });
     falhasSeguidas = 0;
     if (avisouFalha) {
@@ -262,6 +294,13 @@ export function criarMotor({
       return;
     }
     fimDeFrase = false;
+    // Alguém de verdade escreveu: um personagem responde, sem deixar o chat real dominar a conversa.
+    if (realEm !== null && t - realEm >= REAL_ESPERA_MS && t - ultimaRespostaAReal >= REAL_CADA_MS
+        && t - ultimoPedido >= nivel(ENTRE_PEDIDOS_S) * 1000) {
+      ultimaRespostaAReal = t;
+      await pedir('conversa', { responderReal: true });
+      return;
+    }
     if (fila.length === 0 && t - ultimoMovimento >= esperaConversa) {
       esperaConversa = sortearConversa();
       await pedir('conversa');
@@ -274,6 +313,11 @@ export function criarMotor({
       const { mensagem } = fila.shift();
       lembrar(mensagem);
       ultimoMovimento = t;
+      if (mensagem.texto.includes('?')) {
+        perguntas.push({ nick: mensagem.nick, texto: mensagem.texto, em: t, vistas: 0 });
+        if (perguntas.length > PERGUNTAS_MAX) perguntas.shift();
+      }
+      aoRegistro({ tipo: 'chat', nick: mensagem.nick, texto: mensagem.texto });
       aoEmitir(mensagem);
     }
   }
@@ -288,6 +332,12 @@ export function criarMotor({
     registrarReal(mensagem) {
       lembrar(mensagem);
       ultimoMovimento = agora();
+      realEm = agora();
+      const onde = reais.indexOf(mensagem.nick);
+      if (onde !== -1) reais.splice(onde, 1);
+      reais.push(mensagem.nick);
+      if (reais.length > REAIS_MAX) reais.shift();
+      aoRegistro({ tipo: 'real', nick: mensagem.nick, texto: mensagem.texto });
     },
     pendentes: () => fila.length,
     memoria: () => resumo,

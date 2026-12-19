@@ -70,6 +70,7 @@
     flex: 1; min-width: 0; font: inherit; padding: 0.5em 0.7em;
     border-radius: 0.5em; border: 1px solid #555; background: #1c1c22; color: #fff;
   }
+  #teste #baixar { background: #3f3f46; }
   #teste button {
     font: inherit; font-weight: 600; padding: 0.5em 0.9em;
     border-radius: 0.5em; border: 0; background: #7c3aed; color: #fff; cursor: pointer;
@@ -87,6 +88,7 @@
     <input id="fala" autocomplete="off" aria-label="Fala de teste"
            placeholder="Modo de teste: digite o que você falaria na live">
     <button type="submit">Falar</button>
+    <button id="baixar" type="button" title="Baixa um arquivo com tudo o que foi falado e respondido">Registro</button>
   </form>
 </div>
 
@@ -158,7 +160,16 @@ function diagnosticar() {
     `última fala: ${estado.ultima || '(nada ainda)'}`,
     `chat real: ${estado.chats} mensagem(ns)`,
     `última chamada: ${estado.ia}`,
+    `memória da live: ${motor.memoria() || '(vazia)'}`,
   ].join('\n');
+}
+
+// Registro da live: o que foi falado, o que o chat respondeu e a memória da IA.
+const registro = [];
+function registrar(item) {
+  const quem = item.tipo === 'fala' ? 'STREAMER' : item.tipo === 'memoria' ? 'MEMÓRIA' : item.tipo === 'real' ? `${item.nick} (real)` : item.nick;
+  registro.push(`[${hora()}] ${quem}: ${item.texto}`);
+  if (registro.length > 5000) registro.shift();
 }
 
 const transcricao = criarTranscricao();
@@ -167,6 +178,7 @@ const motor = criarMotor({
   transcricao,
   ajustes,
   aoEmitir: mostrar,
+  aoRegistro: registrar,
   aoErroDeChave: () => avisar('chave de IA inválida — confira o link do widget'),
   aoFalha: (emFalha) => avisar(emFalha ? 'IA sem resposta — tentando de novo' : ''),
   aoEvento: (tipo, d) => {
@@ -201,6 +213,13 @@ if (noMoblin) {
   const form = document.getElementById('teste');
   const campo = document.getElementById('fala');
   form.hidden = false;
+  document.getElementById('baixar').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([registro.join('\n') || '(nada ainda)'], { type: 'text/plain' }));
+    link.download = `registro-chat-ia-${new Date().toLocaleString('sv-SE').slice(0, 16).replace(/[ :]/g, '-')}.txt`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  });
   form.addEventListener('submit', (evento) => {
     evento.preventDefault();
     const texto = campo.value.trim();

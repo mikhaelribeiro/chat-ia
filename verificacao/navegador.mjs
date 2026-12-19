@@ -169,6 +169,7 @@ const navegador = await chromium.launch();
   await page.fill('#movimento', '4');
   await page.fill('#proibidas', 'palavrão\na,b\n\n  x&y  ');
   await page.fill('#assuntos', 'política');
+  await page.fill('#sobre', 'Mikhael, de Ubatuba');
   await page.uncheck('#chatReal');
   conferir(!(await page.innerText('body')).includes(CHAVE), 'ajustes: chave mascarada na tela');
   await page.click('#copiar');
@@ -178,7 +179,7 @@ const navegador = await chromium.launch();
     return lerAjustes(new URL(l).hash);
   }, link);
   conferir(JSON.stringify(lido) === JSON.stringify({ chave: CHAVE, velocidade: 5, zoeira: 2,
-    proibidas: ['palavrão', 'a,b', 'x&y'], assuntos: ['política'], chatReal: false, ia: 'anthropic', diag: false, movimento: 4 }), 'ajustes: link copiado guarda tudo');
+    proibidas: ['palavrão', 'a,b', 'x&y'], assuntos: ['política'], chatReal: false, ia: 'anthropic', diag: false, movimento: 4, sobre: 'Mikhael, de Ubatuba' }), 'ajustes: link copiado guarda tudo');
   conferir(new URL(link).pathname.endsWith('/index.html'), 'ajustes: link aponta para o widget');
   const quadro = page.frameLocator('#previa');
   await quadro.locator('#lista li').first().waitFor({ timeout: 15000 });

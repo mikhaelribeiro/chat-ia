@@ -36,6 +36,13 @@ O que deixa o chat com cara de chat de verdade:
 - **Ondas por tipo de momento**: engraçado (kkkk), susto ("EITA", "mds"), vitória
   ("BOAAA") e vergonha ("F"). Em momento forte o chat acelera.
 - **Silêncio longo** (1,5 min sem você falar): alguém pergunta se a live travou.
+- **O chat te conhece**: o que você escrever em "Sobre você e a live", na página de
+  ajustes (apelido, cidade, amigos, piadas internas), vale para todos os personagens.
+- **Hora do dia**: o chat sabe se é manhã, tarde, noite ou madrugada.
+- **Pergunta sem resposta**: se alguém pergunta e você ignora, a pessoa pode insistir
+  uma vez ou brincar que você não lê o chat.
+- **Chat real da Kick**: quando alguém de verdade escreve, um personagem responde
+  (no máximo uma vez a cada 20 s). Os personagens nunca escrevem no nome de gente real.
 - **Quando você fala de novo**, as reações antigas que ainda não saíram são
   descartadas (sobram no máximo 2), para o chat acompanhar o assunto novo.
 
@@ -98,6 +105,11 @@ Abra `index.html` (com o link completo) no navegador do computador. Aparece
 uma caixa para digitar o que você "falaria". Sem chave no link, o chat roda em
 modo demonstração com frases prontas.
 
+No modo de teste há o botão **Registro**: baixa um arquivo de texto com tudo o que
+você "falou", o que o chat respondeu e a memória que a IA foi guardando. Serve para
+revisar onde o chat ficou estranho. (Dentro do Moblin não dá para baixar arquivo; lá,
+o modo diagnóstico mostra a memória da live na tela.)
+
 Para rodar localmente: `python3 -m http.server 8765 -d site` e abra
 `http://localhost:8765/ajustes.html`.
 
@@ -119,7 +131,7 @@ típicas, o que mais diferencia a voz de cada um) e `peso` (aparece mais). Publi
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (120 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (127 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O

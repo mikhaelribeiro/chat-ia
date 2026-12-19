@@ -9,7 +9,7 @@ test('fragmento vazio dá o padrão', () => {
 });
 test('ida e volta preserva tudo, com acento, vírgula e & nas listas', () => {
   const x = { chave: 'sk-ant-abc+/=123', velocidade: 5, zoeira: 1,
-    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false, ia: 'gemini', diag: true, movimento: 5 };
+    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false, ia: 'gemini', diag: true, movimento: 5, sobre: 'Mikhael, de Ubatuba' };
   assert.deepEqual(lerAjustes('#' + montarFragmento(x)), x);
 });
 test('limita velocidade e zoeira a 1..5', () => {
@@ -77,4 +77,12 @@ test('resumoDaChave mostra tamanho e final, nunca a chave inteira', () => {
   assert.equal(resumoDaChave(''), 'sem chave');
   assert.ok(resumoDaChave('sk-ant-••••••••').includes('caractere estranho'));
   assert.ok(resumoDaChave('sk-ant-abc%2Ddef').includes('caractere estranho'));
+});
+
+test('sobre: vai e volta pelo link, sem < e >, limitado a 600 letras', () => {
+  const x = { ...AJUSTES_PADRAO, proibidas: [], assuntos: [], sobre: 'Mikhael, de Ubatuba & amigos: Luan, Maska' };
+  assert.equal(lerAjustes('#' + montarFragmento(x)).sobre, x.sobre);
+  assert.equal(lerAjustes('#' + montarFragmento({ ...x, sobre: 'a <b>c</b>' })).sobre, 'a b c /b');
+  assert.equal(lerAjustes('#' + montarFragmento({ ...x, sobre: 'z'.repeat(900) })).sobre.length, 600);
+  assert.ok(!montarFragmento({ ...x, sobre: '  ' }).includes('s='));
 });

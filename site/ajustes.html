@@ -99,6 +99,11 @@
       </label>
       <textarea id="assuntos"></textarea>
 
+      <label for="sobre">Sobre você e a live
+        <span class="dica">O chat passa a te conhecer, como espectador antigo. Ex.: seu nome ou apelido, cidade, amigos que aparecem, lugares que você frequenta, piadas internas. Até 600 letras.</span>
+      </label>
+      <textarea id="sobre" maxlength="600"></textarea>
+
       <label class="marcar"><input id="chatReal" type="checkbox" checked> Mostrar também o chat real da Kick</label>
       <label class="marcar"><input id="diag" type="checkbox"> Mostrar diagnóstico na tela
         <span class="dica">Para descobrir problemas. Desligue antes da live.</span></label>
@@ -145,6 +150,7 @@ $('proibidas').value = inicial.proibidas.join('\n');
 $('assuntos').value = inicial.assuntos.join('\n');
 $('chatReal').checked = inicial.chatReal;
 $('diag').checked = inicial.diag;
+$('sobre').value = inicial.sobre;
 history.replaceState(null, '', location.pathname);   // tira a chave da barra de endereço
 
 function ler() {
@@ -158,6 +164,7 @@ function ler() {
     chatReal: $('chatReal').checked,
     diag: $('diag').checked,
     movimento: Number($('movimento').value),
+    sobre: $('sobre').value,
   };
 }
 
@@ -165,7 +172,7 @@ let linkReal = '';
 
 function atualizar() {
   const ajustes = ler();
-  $('velocidadeTexto').textContent = `a cada ${INTERVALOS_S[ajustes.velocidade - 1]} s`;
+  $('velocidadeTexto').textContent = `reage em até ${INTERVALOS_S[ajustes.velocidade - 1]} s`;
   $('zoeiraTexto').textContent = ZOEIRA[ajustes.zoeira - 1];
   $('resumoChave').textContent = ajustes.chave ? `Chave: ${resumoDaChave(ajustes.chave)}. O diagnóstico do widget deve mostrar o mesmo.` : '';
   $('movimentoTexto').textContent = `até ${MAX_POR_MOVIMENTO[ajustes.movimento - 1]} mensagens`;

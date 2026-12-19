@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarMotor, criarRisada, INTERVALOS_S, ENTRE_PEDIDOS_S } from '../site/js/motor.js';
+import { criarMotor, criarRisada, descreverHora, INTERVALOS_S, ENTRE_PEDIDOS_S } from '../site/js/motor.js';
 import { criarElenco } from '../site/js/elenco.js';
 import { criarTranscricao } from '../site/js/transcricao.js';
 import { ErroDeChave } from '../site/js/gerador.js';
@@ -23,6 +23,7 @@ function montar({ respostas = [], gerar, velocidade = 3, sorteio = semente(), co
   let errosDeChave = 0;
   const falhas = [];
   const eventos = [];
+  const registro = [];
   const agora = () => relogio;
   const transcricao = criarTranscricao();
   const gerador = {
@@ -34,6 +35,7 @@ function montar({ respostas = [], gerar, velocidade = 3, sorteio = semente(), co
     aoErroDeChave: () => { errosDeChave++; },
     aoFalha: (emFalha) => falhas.push(emFalha),
     aoEvento: (tipo, detalhe) => eventos.push([tipo, detalhe]),
+    aoRegistro: (item) => registro.push(item),
     agora, sorteio, conversaS,
     elenco: criarElenco({ agora, sorteio }),
   });
@@ -47,7 +49,7 @@ function montar({ respostas = [], gerar, velocidade = 3, sorteio = semente(), co
   }
   const falar = (texto) => { transcricao.limpar(); transcricao.receber(0, texto); };
   return {
-    motor, transcricao, chamadas, emitidas, rodar, falar,
+    motor, transcricao, chamadas, emitidas, rodar, falar, registro,
     avancar: (ms) => { relogio += ms; }, agora, erros: () => errosDeChave, falhas, eventos,
   };
 }
@@ -361,6 +363,57 @@ test('sem nenhuma fala ainda, ninguém estranha o silêncio', async () => {
   const t = montar({ conversaS: 20 });
   await t.rodar(200_000, 500);
   assert.ok(t.chamadas.length >= 3 && t.chamadas.every((c) => !c.silencio));
+});
+
+test('hora do dia vai no pedido, com dia da semana e período', async () => {
+  assert.equal(descreverHora(new Date(2026, 11, 19, 14, 5)), 'sábado, 14h05 (tarde)');
+  assert.match(descreverHora(new Date(2026, 11, 20, 3, 0)), /^domingo, 3h00 \(madrugada\)$/);
+  const t = montar();
+  t.falar('oi'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.match(t.chamadas[0].quando, /^[a-zçá]+, \d+h\d\d \((madrugada|manhã|tarde|noite)\)$/);
+});
+
+test('pergunta do chat fica em aberto por até dois pedidos, para ele responder ou alguém insistir', async () => {
+  const t = montar({ respostas: [{ mensagens: [msg('qual praia é essa?', 'rafamoura')], clima: 'normal', forca: 0 }] });
+  t.falar('cheguei'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.deepEqual(t.chamadas[0].perguntas, []);
+  await t.rodar(12_000);
+  for (const fala of ['tá sol', 'vou entrar na água', 'tá gelada']) {
+    t.falar(fala); t.motor.fimDeFrase(); await t.motor.ciclo();
+    await t.rodar(8_000);
+  }
+  assert.deepEqual(t.chamadas[1].perguntas, [{ nick: 'rafamoura', texto: 'qual praia é essa?' }]);
+  assert.equal(t.chamadas[2].perguntas.length, 1);
+  assert.deepEqual(t.chamadas[3].perguntas, []);             // depois disso, deixa pra lá
+});
+
+test('mensagem de gente real: um personagem responde em seguida, no máximo uma vez a cada 20 s', async () => {
+  const t = montar({ respostas: [{ mensagens: [msg('@joao salve mano', 'luana')], clima: 'normal', forca: 0 }] });
+  await t.rodar(2_000);
+  t.motor.registrarReal({ nick: 'joao', texto: 'salve galera' });
+  await t.rodar(2_000);
+  assert.equal(t.chamadas.length, 0);                        // ainda "lendo"
+  await t.rodar(3_000);
+  assert.equal(t.chamadas.length, 1);
+  assert.equal(t.chamadas[0].responderReal, true);
+  assert.deepEqual(t.chamadas[0].reais, ['joao']);
+  t.motor.registrarReal({ nick: 'maria', texto: 'oi' });
+  await t.rodar(10_000);
+  assert.equal(t.chamadas.filter((c) => c.responderReal).length, 1);
+  assert.ok(t.emitidas.some((m) => m.texto === '@joao salve mano'));
+});
+
+test('registro da live guarda fala, chat, gente real e memória', async () => {
+  const t = montar({ respostas: [{ ...lote(['que praia linda']), resumo: 'Agora: na praia' }] });
+  t.motor.registrarReal({ nick: 'joao', texto: 'salve' });
+  t.falar('cheguei na praia'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  await t.rodar(8_000);
+  assert.deepEqual(t.registro.slice(0, 4), [
+    { tipo: 'real', nick: 'joao', texto: 'salve' },
+    { tipo: 'fala', texto: 'cheguei na praia' },
+    { tipo: 'memoria', texto: 'Agora: na praia' },
+    { tipo: 'chat', nick: 'zezinho', texto: 'que praia linda' },
+  ]);
 });
 
 test('elenco: começa com poucas pessoas e troca uma de tempos em tempos', () => {

@@ -4,6 +4,7 @@
 //   i = qual IA (a = Anthropic, g = Gemini; sem isso, deduz pela chave)
 //   m = movimento: quantas mensagens por vez (1-5)
 //   d = mostrar diagnóstico na tela (1/0)
+//   s = sobre o streamer e a live (texto livre, até 600 letras)
 //   p = palavras proibidas   a = assuntos proibidos   r = mostrar chat real (1/0)
 
 export const AJUSTES_PADRAO = Object.freeze({
@@ -16,7 +17,12 @@ export const AJUSTES_PADRAO = Object.freeze({
   ia: 'anthropic',
   diag: false,
   movimento: 3,
+  sobre: '',
 });
+
+export const SOBRE_MAX = 600;
+// < e > saem para o texto não se passar por marcação no pedido feito à IA.
+const limparSobre = (texto) => Array.from(String(texto ?? '').replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, SOBRE_MAX).join('');
 
 function nivel(valor, padrao) {
   if (valor === null || valor.trim() === '') return padrao;
@@ -68,6 +74,7 @@ export function lerAjustes(fragmento) {
     ia: escolha === 'g' ? 'gemini' : escolha === 'a' ? 'anthropic' : iaPelaChave(chave),
     diag: p.get('d') === '1',
     movimento: nivel(p.get('m'), AJUSTES_PADRAO.movimento),
+    sobre: limparSobre(p.get('s')),
   };
 }
 
@@ -83,5 +90,6 @@ export function montarFragmento(ajustes) {
   if (ajustes.assuntos?.length) p.set('a', juntar(ajustes.assuntos));
   p.set('r', ajustes.chatReal ? '1' : '0');
   if (ajustes.diag) p.set('d', '1');
+  if (limparSobre(ajustes.sobre)) p.set('s', limparSobre(ajustes.sobre));
   return p.toString();
 }
