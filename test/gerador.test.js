@@ -54,7 +54,7 @@ test('lerResposta lê clima, força e memória, e aceita o formato antigo com gr
   assert.deepEqual(r.mensagens.map((m) => m.texto), ['eita']);
   assert.equal(lerResposta(JSON.stringify({ clima: 'vitoria', forca: 9, mensagens: [] }), A).forca, 3);
   assert.equal(lerResposta(JSON.stringify({ clima: 'inventado', forca: 2, mensagens: [] }), A).clima, 'normal');
-  assert.equal(lerResposta(JSON.stringify({ resumo: 'x'.repeat(900), mensagens: [] }), A).resumo.length, 600);
+  assert.equal(lerResposta(JSON.stringify({ resumo: 'x'.repeat(1500), mensagens: [] }), A).resumo.length, 1000);
   const antigo = lerResposta(JSON.stringify({ graca: 2, mensagens: [] }), A);
   assert.deepEqual([antigo.clima, antigo.forca], ['engracado', 2]);
   const lista = lerResposta(json([{ nick: P0.nick, texto: 'oi' }]), A);
@@ -104,6 +104,12 @@ test('montarPrompt: o chat ensina quando o streamer tem dúvida e faz perguntas 
   assert.ok(system.includes('cada pessoa sugere uma opção diferente e concreta'));
   assert.ok(system.includes('manda chamar um profissional'));
   assert.ok(system.includes('uma pergunta a cada duas ou três rodadas'));
+});
+test('montarPrompt: humor em cima de algo específico e memória em quatro partes', () => {
+  const { system, user } = montarPrompt({ fala: 'x', ajustes: A, pedirResumo: true });
+  assert.ok(system.includes('Humor de chat brasileiro, sempre em cima de algo específico'));
+  assert.ok(system.includes('confira a memória'));
+  for (const parte of ['"Agora:"', '"Rolou:"', '"Piadas:"', '"Chat:"']) assert.ok(user.includes(parte), parte);
 });
 test('montarPrompt: silêncio longo deixa alguém estranhar, só na conversa', () => {
   assert.ok(montarPrompt({ modo: 'conversa', ajustes: A, silencio: true }).user.includes('sem falar há um bom tempo'));
@@ -177,7 +183,8 @@ test('montarPrompt: user tem a fala e o histórico', () => {
 });
 test('montarPrompt: conversa pede de 1 a 3 mensagens do chat entre si, sem fala nova', () => {
   const { user } = montarPrompt({ modo: 'conversa', historico: [], ajustes: A });
-  assert.ok(user.includes('O chat conversa entre si: escreva de 1 a 3 mensagens'));
+  assert.ok(user.includes('O chat conversa entre si: escreva de 1 a 3 mensagens de resenha'));
+  assert.ok(user.includes('Escolha UM ponto específico e engraçado'));
   assert.ok(!user.includes('<fala>'));
 });
 

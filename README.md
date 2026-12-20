@@ -137,7 +137,7 @@ típicas, o que mais diferencia a voz de cada um) e `peso` (aparece mais). Publi
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (138 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (141 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O

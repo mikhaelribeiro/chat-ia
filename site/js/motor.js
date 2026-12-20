@@ -13,15 +13,15 @@ import { criarElenco } from './elenco.js';
 // Tudo por velocidade 1..5.
 export const INTERVALOS_S = [20, 14, 10, 7, 4];        // fala sem pausa: reage no máximo depois disso
 export const ENTRE_PEDIDOS_S = [12, 9, 7, 5, 4];       // mínimo entre dois pedidos de reação
-export const CONVERSA_S = [45, 32, 24, 17, 12];        // chat quieto há esse tempo: conversa entre si
+export const CONVERSA_S = [75, 55, 40, 28, 18];        // chat quieto há esse tempo: conversa entre si
 export const PAUSA_MEDIA_MS = [4200, 3300, 2600, 1800, 1200];
 
 const PAUSA_NA_FALA_MS = 1800;   // fala parada esse tempo conta como fim de frase
 const HISTORICO_MAX = 30;
-const CONTEXTO_MAX = 1200;
+const CONTEXTO_MAX = 2000;
 const FALHAS_PARA_AVISAR = 3;
 const SOBRAS_MAX = 2;            // reações antigas que continuam na fila quando chega fala nova
-const RESUMO_CADA_MS = 60_000;   // de quanto em quanto tempo a IA atualiza a memória da live
+const RESUMO_CADA_MS = 45_000;   // de quanto em quanto tempo a IA atualiza a memória da live
 const SILENCIO_MS = 90_000;      // streamer calado esse tempo: alguém do chat estranha
 
 // Reações curtas que outras pessoas do chat mandam conforme o tipo do momento.
@@ -260,6 +260,8 @@ export function criarMotor({
     // Aceita também o formato antigo, só com "graca".
     const forca = resposta?.forca ?? resposta?.graca ?? 0;
     const clima = resposta?.clima ?? (forca > 0 ? 'engracado' : 'normal');
+    // Momento forte merece entrar na memória já no próximo pedido.
+    if (forca >= 2) resumoPedidoEm = -Infinity;
     if (resposta?.resumo) {
       resumo = resposta.resumo;
       aoRegistro({ tipo: 'memoria', texto: resumo });

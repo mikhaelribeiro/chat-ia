@@ -320,7 +320,7 @@ test('memória da live: pedida desde a primeira fala, guardada e depois atualiza
   t.falar('vamos comer'); t.motor.fimDeFrase(); await t.motor.ciclo();
   assert.equal(t.chamadas[2].resumo, 'está na praia com o Luan');
   assert.equal(t.chamadas[2].pedirResumo, false);
-  t.avancar(61_000);
+  t.avancar(46_000);
   t.falar('que sol'); t.motor.fimDeFrase(); await t.motor.ciclo();
   assert.equal(t.chamadas[3].pedirResumo, true);
 });
@@ -363,6 +363,17 @@ test('sem nenhuma fala ainda, ninguém estranha o silêncio', async () => {
   const t = montar({ conversaS: 20 });
   await t.rodar(200_000, 500);
   assert.ok(t.chamadas.length >= 3 && t.chamadas.every((c) => !c.silencio));
+});
+
+test('momento forte entra na memória já no pedido seguinte', async () => {
+  const t = montar({ respostas: [{ ...lote([]), resumo: 'Agora: na praia' }, { ...lote(['eita']), clima: 'susto', forca: 3, graca: undefined }] });
+  t.falar('cheguei'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  t.avancar(10_000);
+  t.falar('caí da prancha'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.equal(t.chamadas[1].pedirResumo, false);
+  t.avancar(10_000);
+  t.falar('tô bem'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  assert.equal(t.chamadas[2].pedirResumo, true);
 });
 
 test('hora do dia vai no pedido, com dia da semana e período', async () => {
