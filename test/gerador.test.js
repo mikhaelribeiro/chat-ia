@@ -118,6 +118,12 @@ test('montarPrompt: não faz piada com erro de transcrição nem com conversa de
   assert.ok(system.includes('Piada interna tem vida curta'));
   assert.ok(user.includes('no máximo 3 piadas internas'));
 });
+test('montarPrompt: linguagem jovem, com gíria atual usada como tempero', () => {
+  const { system } = montarPrompt({ fala: 'x', ajustes: A });
+  assert.ok(system.includes('O chat é jovem'));
+  assert.ok(system.includes('no máximo uma por mensagem'));
+  assert.ok(system.includes('Nada de gíria antiga'));
+});
 test('montarPrompt: silêncio longo deixa alguém estranhar, só na conversa', () => {
   assert.ok(montarPrompt({ modo: 'conversa', ajustes: A, silencio: true }).user.includes('sem falar há um bom tempo'));
   assert.ok(!montarPrompt({ modo: 'conversa', ajustes: A }).user.includes('sem falar há um bom tempo'));
