@@ -16,7 +16,8 @@ export const ENTRE_PEDIDOS_S = [12, 9, 7, 5, 4];       // mínimo entre dois ped
 export const CONVERSA_S = [75, 55, 40, 28, 18];        // chat quieto há esse tempo: conversa entre si
 export const PAUSA_MEDIA_MS = [4200, 3300, 2600, 1800, 1200];
 
-const PAUSA_NA_FALA_MS = 1800;   // fala parada esse tempo conta como fim de frase
+const PAUSA_NA_FALA_MS = 3000;   // fala parada esse tempo conta como fim de frase
+const FALA_CURTA = 15;           // letras: pedaço menor que isso espera o resto da frase
 const HISTORICO_MAX = 30;
 const CONTEXTO_MAX = 2000;
 const FALHAS_PARA_AVISAR = 3;
@@ -304,7 +305,7 @@ export function criarMotor({
         falaMudouEm = t;
       }
       const pronta = fimDeFrase
-        || t - falaMudouEm >= PAUSA_NA_FALA_MS
+        || (t - falaMudouEm >= PAUSA_NA_FALA_MS && tamanho >= FALA_CURTA)
         || t - falaDesde >= nivel(INTERVALOS_S) * 1000;
       if (pronta && t - ultimoPedido >= nivel(ENTRE_PEDIDOS_S) * 1000) await pedir('reacao');
       return;

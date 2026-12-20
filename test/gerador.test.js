@@ -42,8 +42,8 @@ test('validarResposta limita a quantidade conforme o movimento do chat', () => {
 });
 test('montarPrompt pede mais mensagens quando o movimento é maior', () => {
   const p = (movimento) => montarPrompt({ fala: 'x', historico: [], ajustes: { ...A, movimento } });
-  assert.ok(p(1).user.includes('de 1 a 2 mensagens'));
-  assert.ok(p(5).user.includes('de 1 a 10 mensagens'));
+  assert.ok(p(1).user.includes('de 0 a 2 mensagens'));
+  assert.ok(p(5).user.includes('de 0 a 10 mensagens'));
   assert.ok(p(5).system.includes('No máximo 10 mensagens'));
 });
 test('lerResposta lê clima, força e memória, e aceita o formato antigo com graça', () => {
@@ -123,6 +123,11 @@ test('montarPrompt: linguagem jovem, com gíria atual usada como tempero', () =>
   assert.ok(system.includes('O chat é jovem'));
   assert.ok(system.includes('no máximo uma por mensagem'));
   assert.ok(system.includes('Nada de gíria antiga'));
+});
+test('montarPrompt: fala cortada é defeito da transcrição e o chat nunca reclama disso', () => {
+  const { system } = montarPrompt({ fala: 'x', ajustes: A });
+  assert.ok(system.includes('NUNCA reclama de não entender'));
+  assert.ok(system.includes('devolva a lista de mensagens vazia'));
 });
 test('montarPrompt: silêncio longo deixa alguém estranhar, só na conversa', () => {
   assert.ok(montarPrompt({ modo: 'conversa', ajustes: A, silencio: true }).user.includes('sem falar há um bom tempo'));

@@ -72,10 +72,24 @@ test('sem fim de frase, espera a fala parar de crescer antes de reagir', async (
   t.transcricao.receber(0, 'cheguei na praia');
   await t.motor.ciclo();
   assert.equal(t.chamadas.length, 0);                     // ainda falando
-  t.avancar(2000);
+  t.avancar(3000);
   await t.motor.ciclo();
   assert.equal(t.chamadas.length, 1);                     // parou de falar
   assert.equal(t.chamadas[0].fala, 'cheguei na praia');
+});
+
+test('pedaço curto de fala espera o resto da frase em vez de virar pedido', async () => {
+  const t = montar();
+  t.falar('mano eu');
+  await t.motor.ciclo();
+  t.avancar(5000);
+  await t.motor.ciclo();
+  assert.equal(t.chamadas.length, 0);                     // curto demais e sem fim de frase
+  t.transcricao.receber(0, 'mano eu caí da cadeira');
+  await t.motor.ciclo();
+  t.avancar(3000);
+  await t.motor.ciclo();
+  assert.equal(t.chamadas[0].fala, 'mano eu caí da cadeira');
 });
 
 test('fala sem pausa reage no máximo depois de um intervalo', async () => {
