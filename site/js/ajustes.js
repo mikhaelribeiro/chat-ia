@@ -5,6 +5,8 @@
 //   m = movimento: quantas mensagens por vez (1-5)
 //   d = mostrar diagnóstico na tela (1/0)
 //   s = sobre o streamer e a live (texto livre, até 600 letras)
+//   gr = repositório privado do GitHub para o registro da live (dono/nome)
+//   g = chave do GitHub que grava nesse repositório
 //   p = palavras proibidas   a = assuntos proibidos   r = mostrar chat real (1/0)
 
 export const AJUSTES_PADRAO = Object.freeze({
@@ -18,6 +20,8 @@ export const AJUSTES_PADRAO = Object.freeze({
   diag: false,
   movimento: 3,
   sobre: '',
+  registroRepo: '',
+  registroChave: '',
 });
 
 export const SOBRE_MAX = 600;
@@ -59,6 +63,9 @@ export function resumoDaChave(chave) {
   return `${chave.length} caracteres, termina em ${chave.slice(-4)}${estranho}`;
 }
 
+// Tira espaços e caracteres invisíveis que entram ao colar.
+const limpo = (texto) => String(texto ?? '').replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
+
 export function lerAjustes(fragmento) {
   const p = new URLSearchParams(String(fragmento ?? '').replace(/^#/, ''));
   // Ao colar o link no celular podem entrar espaços, quebras de linha ou caracteres invisíveis.
@@ -75,6 +82,8 @@ export function lerAjustes(fragmento) {
     diag: p.get('d') === '1',
     movimento: nivel(p.get('m'), AJUSTES_PADRAO.movimento),
     sobre: limparSobre(p.get('s')),
+    registroRepo: limpo(p.get('gr')),
+    registroChave: limpo(p.get('g')),
   };
 }
 
@@ -91,5 +100,9 @@ export function montarFragmento(ajustes) {
   p.set('r', ajustes.chatReal ? '1' : '0');
   if (ajustes.diag) p.set('d', '1');
   if (limparSobre(ajustes.sobre)) p.set('s', limparSobre(ajustes.sobre));
+  if (limpo(ajustes.registroRepo) && limpo(ajustes.registroChave)) {
+    p.set('gr', limpo(ajustes.registroRepo));
+    p.set('g', limpo(ajustes.registroChave));
+  }
   return p.toString();
 }

@@ -9,7 +9,7 @@ test('fragmento vazio dá o padrão', () => {
 });
 test('ida e volta preserva tudo, com acento, vírgula e & nas listas', () => {
   const x = { chave: 'sk-ant-abc+/=123', velocidade: 5, zoeira: 1,
-    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false, ia: 'gemini', diag: true, movimento: 5, sobre: 'Mikhael, de Ubatuba' };
+    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false, ia: 'gemini', diag: true, movimento: 5, sobre: 'Mikhael, de Ubatuba', registroRepo: 'mikha/registros', registroChave: 'github_pat_abc' };
   assert.deepEqual(lerAjustes('#' + montarFragmento(x)), x);
 });
 test('limita velocidade e zoeira a 1..5', () => {
@@ -85,4 +85,11 @@ test('sobre: vai e volta pelo link, sem < e >, limitado a 600 letras', () => {
   assert.equal(lerAjustes('#' + montarFragmento({ ...x, sobre: 'a <b>c</b>' })).sobre, 'a b c /b');
   assert.equal(lerAjustes('#' + montarFragmento({ ...x, sobre: 'z'.repeat(900) })).sobre.length, 600);
   assert.ok(!montarFragmento({ ...x, sobre: '  ' }).includes('s='));
+});
+
+test('registro: repositório e chave do GitHub só vão no link quando os dois estão preenchidos', () => {
+  const base = { ...AJUSTES_PADRAO, proibidas: [], assuntos: [] };
+  assert.ok(!montarFragmento({ ...base, registroRepo: 'a/b' }).includes('gr='));
+  const lido = lerAjustes('#' + montarFragmento({ ...base, registroRepo: ' a/b ', registroChave: ' github_pat_x\n' }));
+  assert.deepEqual([lido.registroRepo, lido.registroChave], ['a/b', 'github_pat_x']);
 });

@@ -117,6 +117,27 @@ você "falou", o que o chat respondeu e a memória que a IA foi guardando. Serve
 revisar onde o chat ficou estranho. (Dentro do Moblin não dá para baixar arquivo; lá,
 o modo diagnóstico mostra a memória da live na tela.)
 
+## Registro da live (opcional)
+
+O widget pode gravar, num repositório **privado** do seu GitHub, um arquivo por live
+(`lives/AAAA-MM-DD_HHhMM.txt`) com tudo o que você falou, o que o chat respondeu, a
+memória da IA, o que ela viu na imagem e o tipo de cada momento. O arquivo é regravado
+a cada minuto. Serve para revisar depois o que soou natural e o que não soou.
+
+Uma vez só:
+
+1. No GitHub, crie um repositório novo, **Private**, por exemplo `chat-ia-registros`.
+   Marque "Add a README file" para ele não nascer vazio.
+2. Em Settings → Developer settings → Personal access tokens → Fine-grained tokens,
+   gere uma chave: "Repository access" = "Only select repositories" → o repositório
+   de registros; em "Repository permissions", "Contents" = "Read and write". Nada mais.
+3. Na página de ajustes, preencha "Registro da live" com `seu-usuario/chat-ia-registros`
+   e cole a chave. Copie o link novo e troque no Moblin.
+
+O modo diagnóstico mostra a linha "registro da live" dizendo se gravou. A chave do
+GitHub viaja dentro do link, como a chave da IA: por isso ela deve ter acesso só a esse
+repositório. O repositório precisa ser privado, porque o registro tem a sua fala inteira.
+
 Para rodar localmente: `python3 -m http.server 8765 -d site` e abra
 `http://localhost:8765/ajustes.html`.
 
@@ -138,7 +159,7 @@ típicas, o que mais diferencia a voz de cada um) e `peso` (aparece mais). Publi
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (148 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (154 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O

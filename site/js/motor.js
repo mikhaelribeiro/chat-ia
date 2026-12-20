@@ -289,13 +289,13 @@ export function criarMotor({
     // Momento forte merece entrar na memória já no próximo pedido.
     if (forca >= 2) resumoPedidoEm = -Infinity;
     if (resposta?.cena) {
+      if (resposta.cena !== cena) aoRegistro({ tipo: 'cena', texto: resposta.cena });
       cena = resposta.cena;
       cenaEm = agora();
-      aoRegistro({ tipo: 'cena', texto: cena });
     }
     if (resposta?.resumo) {
+      if (resposta.resumo !== resumo) aoRegistro({ tipo: 'memoria', texto: resposta.resumo });
       resumo = resposta.resumo;
-      aoRegistro({ tipo: 'memoria', texto: resumo });
     }
     aoEvento('resposta', { quantas: mensagens.length, clima, forca });
     falhasSeguidas = 0;
@@ -309,6 +309,7 @@ export function criarMotor({
       fila = fila.filter((x) => x.tipo === 'reacao').slice(0, SOBRAS_MAX);
     }
     const limpas = semRepeticao(mensagens);
+    aoRegistro({ tipo: 'momento', texto: `${responderReal ? 'resposta a pessoa real' : modo} · momento ${clima} ${forca} · ${limpas.length} mensagem(ns)${mensagens.length > limpas.length ? `, ${mensagens.length - limpas.length} cortada(s) por repetição` : ''}` });
     agendar(modo === 'reacao' ? comOnda(limpas, clima, forca) : limpas, modo, forca);
   }
 

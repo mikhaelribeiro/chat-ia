@@ -449,10 +449,11 @@ test('registro da live guarda fala, chat, gente real e memória', async () => {
   t.motor.registrarReal({ nick: 'joao', texto: 'salve' });
   t.falar('cheguei na praia'); t.motor.fimDeFrase(); await t.motor.ciclo();
   await t.rodar(8_000);
-  assert.deepEqual(t.registro.slice(0, 4), [
+  assert.deepEqual(t.registro, [
     { tipo: 'real', nick: 'joao', texto: 'salve' },
     { tipo: 'fala', texto: 'cheguei na praia' },
     { tipo: 'memoria', texto: 'Agora: na praia' },
+    { tipo: 'momento', texto: 'reacao · momento normal 0 · 1 mensagem(ns)' },
     { tipo: 'chat', nick: 'zezinho', texto: 'que praia linda' },
   ]);
 });

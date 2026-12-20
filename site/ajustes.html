@@ -104,6 +104,13 @@
       </label>
       <textarea id="sobre" maxlength="600"></textarea>
 
+      <label for="registroRepo">Registro da live (opcional)
+        <span class="dica">Grava num repositório <b>privado</b> do seu GitHub um arquivo por live, com o que você falou, o que o chat respondeu, a memória e o que a IA viu. Serve para revisar depois. Preencha o repositório (ex.: seu-usuario/chat-ia-registros) e uma chave do GitHub que só tenha acesso a ele. O passo a passo está no README.</span>
+      </label>
+      <input id="registroRepo" type="text" autocomplete="off" spellcheck="false" placeholder="seu-usuario/chat-ia-registros">
+      <input id="registroChave" type="password" autocomplete="off" spellcheck="false" placeholder="chave do GitHub (github_pat_...)" style="margin-top:8px">
+      <p id="notaRegistro" class="dica" style="margin:6px 0 0"></p>
+
       <label class="marcar"><input id="chatReal" type="checkbox" checked> Mostrar também o chat real da Kick</label>
       <label class="marcar"><input id="diag" type="checkbox"> Mostrar diagnóstico na tela
         <span class="dica">Para descobrir problemas. Desligue antes da live.</span></label>
@@ -161,6 +168,8 @@ $('assuntos').value = inicial.assuntos.join('\n');
 $('chatReal').checked = inicial.chatReal;
 $('diag').checked = inicial.diag;
 $('sobre').value = inicial.sobre;
+$('registroRepo').value = inicial.registroRepo;
+$('registroChave').value = inicial.registroChave;
 history.replaceState(null, '', location.pathname);   // tira a chave da barra de endereço
 
 function ler() {
@@ -175,6 +184,8 @@ function ler() {
     diag: $('diag').checked,
     movimento: Number($('movimento').value),
     sobre: $('sobre').value,
+    registroRepo: $('registroRepo').value,
+    registroChave: $('registroChave').value,
   };
 }
 
@@ -189,14 +200,21 @@ function atualizar() {
   $('notaIa').textContent = ajustes.ia === 'gemini'
     ? 'Na faixa gratuita do Gemini há limite de pedidos por minuto e por dia (use velocidade baixa), e o Google pode usar o que é enviado para melhorar os produtos dele.'
     : 'A API da Anthropic é pré-paga e separada da assinatura do Claude.';
+  const temRepo = ajustes.registroRepo.trim() !== '';
+  const temChaveGh = ajustes.registroChave.trim() !== '';
+  $('notaRegistro').textContent = temRepo && temChaveGh
+    ? (/^[\w.-]+\/[\w.-]+$/.test(ajustes.registroRepo.trim()) ? 'Registro ligado. O modo diagnóstico mostra se a gravação está funcionando.' : 'O repositório deve ser escrito como usuario/nome.')
+    : temRepo || temChaveGh ? 'Para ligar o registro, preencha os dois campos.' : '';
   const base = new URL('index.html', location.href);
   base.hash = montarFragmento(ajustes);
   guardar(montarFragmento(ajustes));
   linkReal = base.href;
   // Na tela a chave aparece mascarada; o botão copia o link verdadeiro.
-  $('link').textContent = ajustes.chave ? linkReal.replace(encodeURIComponent(ajustes.chave), '••••••••') : linkReal;
+  let visivel = ajustes.chave ? linkReal.replace(encodeURIComponent(ajustes.chave), '••••••••') : linkReal;
+  if (temChaveGh) visivel = visivel.replace(encodeURIComponent(ajustes.registroChave.trim()), '••••••••');
+  $('link').textContent = visivel;
   const previa = new URL('index.html', location.href);
-  previa.hash = montarFragmento({ ...ajustes, chave: '' });
+  previa.hash = montarFragmento({ ...ajustes, chave: '', registroChave: '' });
   if ($('previa').src !== previa.href) $('previa').src = previa.href;
   $('copiado').textContent = '';
 }
