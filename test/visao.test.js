@@ -133,3 +133,36 @@ test('motor: pede a imagem à visão e passa adiante; falha da visão não derru
   assert.equal(pedidos[1].imagem, null);
   assert.equal(pedidos[1].fala, 'dois');
 });
+
+test('cena: a IA descreve a imagem, o motor guarda e manda nos pedidos seguintes sem imagem', async () => {
+  const pedidos = [];
+  let relogio = 1_000_000;
+  let comImagem = true;
+  const transcricao = criarTranscricao();
+  const motor = criarMotor({
+    gerador: { gerar: async (p) => { pedidos.push(p); return p.imagem ? { mensagens: [], cena: 'na praia, segurando um coco' } : { mensagens: [] }; } },
+    transcricao, ajustes: A, aoEmitir: () => {}, agora: () => relogio,
+    visao: { obter: async () => (comImagem ? { tipo: 'url', url: 'u' } : null), recusada: () => {} },
+  });
+  const falar = async (fala) => { transcricao.limpar(); transcricao.receber(0, fala); motor.fimDeFrase(); await motor.ciclo(); };
+  await falar('um');
+  comImagem = false; relogio += 20_000;
+  await falar('dois');
+  assert.equal(pedidos[1].cena, 'na praia, segurando um coco');
+  assert.equal(Math.round(pedidos[1].cenaHa), 20);
+  assert.equal(motor.cena(), 'na praia, segurando um coco');
+  relogio += 200_000;
+  await falar('três');
+  assert.equal(pedidos[2].cena, '');                         // cena velha demais não vale mais
+});
+
+test('prompt: com imagem pede comentário do que se vê e a descrição da cena; sem imagem usa a cena guardada', () => {
+  const com = montarPrompt({ fala: 'x', ajustes: A, imagem: { tipo: 'url', url: 'u' } });
+  assert.ok(com.user.includes('comenta algo que dá para VER nela agora'));
+  assert.ok(com.user.includes('campo "cena"'));
+  const depois = montarPrompt({ fala: 'x', ajustes: A, cena: 'na praia, segurando um coco', cenaHa: 24 });
+  assert.ok(depois.user.includes('há cerca de 20 segundos (descrição da última imagem):\n<cena>\nna praia, segurando um coco\n</cena>'));
+  assert.ok(depois.system.includes('O chat está ASSISTINDO'));
+  assert.ok(!depois.system.includes('Você NÃO vê a imagem'));
+  assert.ok(!depois.user.includes('campo "cena"'));
+});

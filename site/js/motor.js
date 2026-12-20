@@ -43,6 +43,7 @@ const PERGUNTA_VALE_MS = 120_000;
 const REAL_ESPERA_MS = 3000;     // tempo de alguém ler a mensagem real antes de responder
 const REAL_CADA_MS = 20_000;     // no máximo uma resposta a gente real nesse intervalo
 const REAIS_MAX = 8;
+const CENA_VALE_MS = 180_000;    // por quanto tempo a descrição da última imagem ainda vale
 
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 // "sábado, 14h30 (tarde)", no horário do aparelho.
@@ -100,6 +101,8 @@ export function criarMotor({
   let teveFala = false;
   let ultimaFalaEm = agora();
   let estranhouSilencio = false;
+  let cena = '';                   // o que a IA viu na última imagem da live
+  let cenaEm = -Infinity;
   let perguntas = [];              // { nick, texto, em, vistas }
   const reais = [];                // nicks de gente real, os mais recentes no fim
   let realEm = null;               // quando chegou a mensagem real ainda sem resposta
@@ -225,6 +228,8 @@ export function criarMotor({
       const imagem = visao ? await visao.obter().catch(() => null) : null;
       resposta = await gerador.gerar({
         imagem,
+        cena: agora() - cenaEm < CENA_VALE_MS ? cena : '',
+        cenaHa: (agora() - cenaEm) / 1000,
         aoImagemRecusada: (motivo) => visao?.recusada(motivo),
         modo,
         fala,
@@ -262,6 +267,11 @@ export function criarMotor({
     const clima = resposta?.clima ?? (forca > 0 ? 'engracado' : 'normal');
     // Momento forte merece entrar na memória já no próximo pedido.
     if (forca >= 2) resumoPedidoEm = -Infinity;
+    if (resposta?.cena) {
+      cena = resposta.cena;
+      cenaEm = agora();
+      aoRegistro({ tipo: 'cena', texto: cena });
+    }
     if (resposta?.resumo) {
       resumo = resposta.resumo;
       aoRegistro({ tipo: 'memoria', texto: resumo });
@@ -347,6 +357,7 @@ export function criarMotor({
     },
     pendentes: () => fila.length,
     memoria: () => resumo,
+    cena: () => cena,
     iniciar() {
       parado = false;
       timers.forEach(clearInterval);

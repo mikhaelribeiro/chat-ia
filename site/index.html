@@ -163,13 +163,14 @@ function diagnosticar() {
     `última chamada: ${estado.ia}`,
     `memória da live: ${motor.memoria() || '(vazia)'}`,
     `imagem da live: ${visao ? visao.estado() : 'desligada'}`,
+    `o que a IA viu: ${motor.cena() || '(nada ainda)'}`,
   ].join('\n');
 }
 
 // Registro da live: o que foi falado, o que o chat respondeu e a memória da IA.
 const registro = [];
 function registrar(item) {
-  const quem = item.tipo === 'fala' ? 'STREAMER' : item.tipo === 'memoria' ? 'MEMÓRIA' : item.tipo === 'real' ? `${item.nick} (real)` : item.nick;
+  const quem = item.tipo === 'fala' ? 'STREAMER' : item.tipo === 'memoria' ? 'MEMÓRIA' : item.tipo === 'cena' ? 'IMAGEM' : item.tipo === 'real' ? `${item.nick} (real)` : item.nick;
   registro.push(`[${hora()}] ${quem}: ${item.texto}`);
   if (registro.length > 5000) registro.shift();
 }

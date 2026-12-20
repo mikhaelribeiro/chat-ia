@@ -5,12 +5,12 @@
 // não deixar (bloqueio entre sites), manda só o endereço e a IA baixa por conta
 // própria (só a Anthropic aceita isso).
 
-export const IMAGEM_CADA_MS = 50_000;   // no máximo uma imagem nesse intervalo
+export const IMAGEM_CADA_MS = 30_000;   // no máximo uma imagem nesse intervalo
 const PAUSA_APOS_FALHA_MS = 300_000;
 const TAMANHO_MAX = 1_500_000;          // bytes
 const LIMITE_MS = 4000;
 // A Kick guarda cada tamanho em cache por um tempo; alternar o tamanho traz imagem mais nova.
-const ALTURAS = [360, 480];
+const ALTURAS = [360, 480, 720];
 
 function paraBase64(bytes) {
   let binario = '';
