@@ -48,6 +48,7 @@ const navegador = await chromium.launch();
   page.on('pageerror', (e) => erros.push(String(e)));
   await page.addInitScript(moblinFalso);
   const pedidos = [];
+  await page.route('https://web.kick.com/**', (rota) => rota.fulfill({ status: 404 }));   // live fora do ar: pedido só com texto
   await page.route('https://api.anthropic.com/**', async (rota) => {
     const req = rota.request();
     pedidos.push({ cabecalhos: req.headers(), corpo: JSON.parse(req.postData()) });
@@ -100,6 +101,7 @@ const navegador = await chromium.launch();
   const page = await navegador.newPage({ viewport: { width: 420, height: 640 } });
   await page.addInitScript(moblinFalso);
   let chamadas = 0;
+  await page.route('https://web.kick.com/**', (rota) => rota.fulfill({ status: 404 }));   // live fora do ar: pedido só com texto
   await page.route('https://api.anthropic.com/**', async (rota) => {
     chamadas++;
     await rota.fulfill({ status: 401, contentType: 'application/json',
@@ -125,6 +127,7 @@ const navegador = await chromium.launch();
   await page.addInitScript(moblinFalso);
   const pedidos = [];
   let anthropic = 0;
+  await page.route('https://web.kick.com/**', (rota) => rota.fulfill({ status: 404 }));   // live fora do ar: pedido só com texto
   await page.route('https://api.anthropic.com/**', (rota) => { anthropic++; return rota.abort(); });
   await page.route('https://generativelanguage.googleapis.com/**', async (rota) => {
     const req = rota.request();

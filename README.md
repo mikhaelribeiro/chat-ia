@@ -43,10 +43,16 @@ O que deixa o chat com cara de chat de verdade:
   uma vez ou brincar que você não lê o chat.
 - **Chat real da Kick**: quando alguém de verdade escreve, um personagem responde
   (no máximo uma vez a cada 20 s). Os personagens nunca escrevem no nome de gente real.
+- **O chat enxerga a live**: mais ou menos uma vez por minuto, o pedido à IA leva a
+  miniatura que a própria Kick gera da sua transmissão (número do canal em
+  `CANAL_KICK_ID`, no `config.js`; 0 desliga). Assim o chat comenta o que aparece
+  mesmo com você calado. Só funciona com a live no ar na Kick; a imagem pode ter até
+  1 minuto de atraso e é enviada para a empresa da IA, como a sua fala. O modo
+  diagnóstico mostra se a imagem chegou.
 - **Quando você fala de novo**, as reações antigas que ainda não saíram são
   descartadas (sobram no máximo 2), para o chat acompanhar o assunto novo.
 
-A IA só conhece o que você **fala**. Ela não vê a imagem da live.
+A IA conhece o que você **fala** e, com a live no ar na Kick, uma imagem da transmissão por minuto.
 
 ## 1. Publicar a pasta `site/`
 
@@ -131,7 +137,7 @@ típicas, o que mais diferencia a voz de cada um) e `peso` (aparece mais). Publi
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (128 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (138 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O

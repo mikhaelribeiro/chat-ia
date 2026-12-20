@@ -103,7 +103,8 @@ addEventListener('error', () => {
 }, true);
 </script>
 <script type="module">
-import { ETIQUETA, SELO, rotulo } from './js/config.js';
+import { ETIQUETA, SELO, CANAL_KICK_ID, rotulo } from './js/config.js';
+import { criarVisao } from './js/visao.js';
 import { lerAjustes, resumoDaChave } from './js/ajustes.js';
 import { criarGerador, criarGeradorDemo } from './js/gerador.js';
 import { criarTranscricao } from './js/transcricao.js';
@@ -161,6 +162,7 @@ function diagnosticar() {
     `chat real: ${estado.chats} mensagem(ns)`,
     `última chamada: ${estado.ia}`,
     `memória da live: ${motor.memoria() || '(vazia)'}`,
+    `imagem da live: ${visao ? visao.estado() : 'desligada'}`,
   ].join('\n');
 }
 
@@ -173,7 +175,11 @@ function registrar(item) {
 }
 
 const transcricao = criarTranscricao();
+// A imagem da live só é usada com chave de verdade e com o canal configurado.
+const visao = !demo && CANAL_KICK_ID ? criarVisao({ canalId: CANAL_KICK_ID, aceitaEndereco: ajustes.ia !== 'gemini' }) : null;
+
 const motor = criarMotor({
+  visao,
   gerador: demo ? criarGeradorDemo() : criarGerador({ chave: ajustes.chave, ia: ajustes.ia }),
   transcricao,
   ajustes,

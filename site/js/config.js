@@ -12,6 +12,16 @@
 export const ETIQUETA = 'kick';
 export const SELO = 'CHAT';
 
+// ─────────────────────────────────────────────────────────────────────────
+//  IMAGEM DA LIVE — o chat "enxerga" a miniatura que a Kick gera da transmissão.
+//
+//  CANAL_KICK_ID: o número do seu canal na Kick. Para descobrir, abra no navegador
+//  https://kick.com/api/v2/channels/SEU-CANAL (com - no lugar de _) e copie o
+//  primeiro "id". Deixe 0 para desligar: o chat volta a seguir só a sua fala.
+// ─────────────────────────────────────────────────────────────────────────
+
+export const CANAL_KICK_ID = 29412742;   // mikha_gano
+
 // Devolve o texto escolhido, ou o padrão se estiver vazio; corta se for longo demais.
 export function rotulo(valor, padrao, maximo) {
   const texto = typeof valor === 'string' ? valor.trim() : '';

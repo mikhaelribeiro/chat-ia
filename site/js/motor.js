@@ -76,6 +76,7 @@ export function criarMotor({
   sorteio = Math.random,
   elenco = criarElenco({ agora, sorteio }),
   aoRegistro = () => {},  // tudo o que acontece, para o registro da live
+  visao = null,          // imagem da live (ver visao.js); sem ela o chat segue só a fala
   conversaS = null,      // força o tempo de quietude antes da conversa (o modo demonstração usa menos)
 }) {
   const nivel = (lista) => lista[(ajustes.velocidade ?? 3) - 1] ?? lista[2];
@@ -221,7 +222,10 @@ export function criarMotor({
     aoEvento('pedido', { modo, fala });
     let resposta;
     try {
+      const imagem = visao ? await visao.obter().catch(() => null) : null;
       resposta = await gerador.gerar({
+        imagem,
+        aoImagemRecusada: (motivo) => visao?.recusada(motivo),
         modo,
         fala,
         contexto,
