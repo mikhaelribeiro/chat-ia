@@ -110,7 +110,8 @@ test('gerador: o Gemini recebe a imagem baixada e ignora imagem por endereço', 
 
 test('prompt com imagem: manda ignorar o próprio chat desenhado e não identificar pessoas', () => {
   const { system, user } = montarPrompt({ modo: 'conversa', ajustes: A, imagem: { tipo: 'url', url: 'x' } });
-  assert.ok(system.includes('é este próprio chat: ignore'));
+  assert.ok(system.includes('(é este próprio chat), painéis de diagnóstico'));
+  assert.ok(system.includes('olhe só a cena filmada'));
   assert.ok(system.includes('nem tente identificar quem aparece'));
   assert.ok(user.includes('comentam o que está aparecendo na imagem'));
 });
