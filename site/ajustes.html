@@ -64,7 +64,7 @@
       <p id="notaIa" class="dica" style="margin:8px 0 0"></p>
 
       <label for="chave">Chave da API
-        <span class="dica">Sem chave, o chat roda em modo demonstração com frases prontas.</span>
+        <span class="dica">Sem chave, o chat roda em modo demonstração com frases prontas. A chave e os outros ajustes ficam guardados só neste navegador; para esquecer, use o botão no fim da página.</span>
       </label>
       <input id="chave" type="password" autocomplete="off" spellcheck="false" placeholder="cole a chave aqui">
       <p id="resumoChave" class="dica" style="margin:6px 0 0"></p>
@@ -110,6 +110,7 @@
 
       <button id="testar" type="button">Testar a chave</button>
       <p id="resultado" class="dica" role="status" style="margin:10px 0 0; font-size:1rem"></p>
+      <button id="esquecer" type="button" style="margin-top:14px">Esquecer o que está guardado neste navegador</button>
     </form>
 
     <div class="caixa" style="margin-top:16px">
@@ -140,7 +141,16 @@ const ZOEIRA = ['comportado', 'leve', 'descontraído', 'bem zoeiro', 'no máximo
 const linhas = (texto) => texto.split('\n').map((l) => l.trim()).filter(Boolean);
 
 // Permite reabrir esta página com um link antigo colado depois do # para editar.
-const inicial = lerAjustes(location.hash);
+// Os ajustes (inclusive a chave) ficam guardados neste navegador, para não precisar
+// colar tudo de novo a cada visita. Um link aberto com ajustes vale mais que o guardado.
+const GUARDADO = 'chat-ia-ajustes';
+function lerGuardado() {
+  try { return localStorage.getItem(GUARDADO) ?? ''; } catch { return ''; }
+}
+function guardar(fragmento) {
+  try { localStorage.setItem(GUARDADO, fragmento); } catch { /* navegador sem armazenamento: segue sem lembrar */ }
+}
+const inicial = lerAjustes(location.hash.length > 1 ? location.hash : `#${lerGuardado()}`);
 $('chave').value = inicial.chave;
 $('ia').value = inicial.ia;
 $('velocidade').value = inicial.velocidade;
@@ -181,6 +191,7 @@ function atualizar() {
     : 'A API da Anthropic é pré-paga e separada da assinatura do Claude.';
   const base = new URL('index.html', location.href);
   base.hash = montarFragmento(ajustes);
+  guardar(montarFragmento(ajustes));
   linkReal = base.href;
   // Na tela a chave aparece mascarada; o botão copia o link verdadeiro.
   $('link').textContent = ajustes.chave ? linkReal.replace(encodeURIComponent(ajustes.chave), '••••••••') : linkReal;
@@ -197,6 +208,11 @@ $('chave').addEventListener('input', () => {
 });
 $('form').addEventListener('input', atualizar);
 $('form').addEventListener('submit', (e) => e.preventDefault());
+$('esquecer').addEventListener('click', () => {
+  try { localStorage.removeItem(GUARDADO); } catch { /* nada guardado */ }
+  location.hash = '';
+  location.reload();
+});
 $('copiar').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(linkReal);

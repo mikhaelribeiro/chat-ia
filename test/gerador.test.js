@@ -111,6 +111,13 @@ test('montarPrompt: humor em cima de algo específico e memória em quatro parte
   assert.ok(system.includes('confira a memória'));
   for (const parte of ['"Agora:"', '"Rolou:"', '"Piadas:"', '"Chat:"']) assert.ok(user.includes(parte), parte);
 });
+test('montarPrompt: não faz piada com erro de transcrição nem com conversa dele com o assistente', () => {
+  const { system, user } = montarPrompt({ fala: 'x', ajustes: A, pedirResumo: true });
+  assert.ok(system.includes('Nunca crie piada, apelido ou personagem em cima de um nome ou palavra estranha'));
+  assert.ok(system.includes('assistente de IA por voz'));
+  assert.ok(system.includes('Piada interna tem vida curta'));
+  assert.ok(user.includes('no máximo 3 piadas internas'));
+});
 test('montarPrompt: silêncio longo deixa alguém estranhar, só na conversa', () => {
   assert.ok(montarPrompt({ modo: 'conversa', ajustes: A, silencio: true }).user.includes('sem falar há um bom tempo'));
   assert.ok(!montarPrompt({ modo: 'conversa', ajustes: A }).user.includes('sem falar há um bom tempo'));
@@ -207,7 +214,7 @@ test('criarGerador chama a API de mensagens com chave, modelo e cabeçalho de na
   const corpo = JSON.parse(visto.opc.body);
   assert.equal(MODELO, 'claude-haiku-5-5');
   assert.equal(corpo.model, 'claude-haiku-5-5');
-  assert.equal(corpo.max_tokens, 900);
+  assert.equal(corpo.max_tokens, 1300);
   assert.ok(corpo.messages[0].content.includes(P0.nick));
   assert.ok(corpo.messages[0].content.includes('oi chat'));
 });

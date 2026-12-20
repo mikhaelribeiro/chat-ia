@@ -113,7 +113,7 @@ test('prompt com imagem: manda ignorar o próprio chat desenhado e não identifi
   assert.ok(system.includes('(é este próprio chat), painéis de diagnóstico'));
   assert.ok(system.includes('olhe só a cena filmada'));
   assert.ok(system.includes('nem tente identificar quem aparece'));
-  assert.ok(user.includes('comentam o que está aparecendo na imagem'));
+  assert.ok(user.includes('ou do que está aparecendo na imagem'));
 });
 
 test('motor: pede a imagem à visão e passa adiante; falha da visão não derruba o pedido', async () => {
