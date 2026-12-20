@@ -9,6 +9,7 @@
 
 import { ErroDeChave } from './gerador.js';
 import { criarElenco } from './elenco.js';
+import { PERSONAGENS } from './personagens.js';
 
 // Tudo por velocidade 1..5.
 export const INTERVALOS_S = [20, 14, 10, 7, 4];        // fala sem pausa: reage no máximo depois disso
@@ -25,8 +26,18 @@ const SOBRAS_MAX = 2;            // reações antigas que continuam na fila quan
 const RESUMO_CADA_MS = 45_000;   // de quanto em quanto tempo a IA atualiza a memória da live
 const SILENCIO_MS = 90_000;      // streamer calado esse tempo: alguém do chat estranha
 
+// Enxurrada: o que o chat inteiro manda junto em momento forte. Repetir é o ponto
+// (vários "F", vários "W"), cada um de uma pessoa diferente.
+const RAJADAS = {
+  susto: ['EITA', 'eita', 'EITA', 'mds', 'oxi', 'QUE ISSO', 'q isso', 'caraca', 'slk', 'meu deus'],
+  vitoria: ['W', 'W', 'W', 'GG', 'GG', 'gg', 'W demais', 'WWWW', 'brabo', 'amassou', 'BOAAA'],
+  vergonha: ['L', 'L', 'F', 'F', 'vish', 'q mico', 'perdeu aura'],
+  queda: ['F', 'F', 'F', 'F', 'f', 'FFFF', 'F no chat', 'caiu', 'F'],
+};
+
 // Reações curtas que outras pessoas do chat mandam conforme o tipo do momento.
 const ONDAS = {
+  queda: ['F', 'caiu?', 'travou aqui'],
   susto: ['EITA', 'eita', 'mds', 'oxi', 'q isso', 'QUE ISSO', 'caraca', 'vixi', 'meu deus', 'slk'],
   vitoria: ['BOAAA', 'aeeee', 'boa', 'brabo', 'AEEEE', 'é isso', 'monstro', 'boa demais', 'ai sim'],
   vergonha: ['F', 'vish', 'q vergonha kkkk', 'F no chat', 'q mico kkkkk', 'passou vergonha', 'kkkkkk tadinho'],
@@ -78,6 +89,7 @@ export function criarMotor({
   sorteio = Math.random,
   elenco = criarElenco({ agora, sorteio }),
   aoRegistro = () => {},  // tudo o que acontece, para o registro da live
+  personagens = PERSONAGENS,   // de onde sai a enxurrada de reações
   visao = null,          // imagem da live (ver visao.js); sem ela o chat segue só a fala
   conversaS = null,      // força o tempo de quietude antes da conversa (o modo demonstração usa menos)
 }) {
@@ -145,30 +157,37 @@ export function criarMotor({
     return elenco.ativos().map((p) => p.nick).filter((n) => (conta.get(n) ?? 0) >= FALOU_DEMAIS);
   }
 
-  // Em momento forte, outras pessoas do chat reagem junto: risada, susto, comemoração ou "F".
+  // Em momento forte o chat inteiro reage junto, cada pessoa com a sua mensagem,
+  // quase ao mesmo tempo: kkkk, F, W, GG, EITA. Em momento fraco, só uma ou outra pessoa.
   function comOnda(mensagens, clima, forca) {
-    if (clima === 'normal') return mensagens;
-    const r = sorteio();
-    let desejadas = forca >= 3 ? 2 + Math.floor(r * 2) : forca === 2 ? 1 + Math.floor(r * 2) : forca === 1 && r < 0.35 ? 1 : 0;
-    if (clima === 'engracado') desejadas -= Math.floor(mensagens.filter((m) => RISADA.test(m.texto)).length / 2);
-    if (desejadas <= 0) return mensagens;
-    const lote = [...mensagens];
-    const ativos = elenco.ativos();
+    if (clima === 'normal' || forca <= 0) return mensagens;
     const falaram = new Set(mensagens.map((m) => m.nick));
-    // Só entra na onda quem não falou agora e cuja última mensagem não foi outra reação curta.
-    const livres = ativos.filter((p) => !falaram.has(p.nick) && !ehReacao(ultimasDe(p.nick).at(-1) ?? 'mensagem com conteúdo'));
-    const opcoes = [...(ONDAS[clima] ?? [])];
-    const reacao = () => {
-      // Vergonha mistura "F" com risada; graça é só risada.
-      if (!opcoes.length || (clima === 'vergonha' && sorteio() < 0.4)) return criarRisada(sorteio);
-      return opcoes.splice(Math.floor(sorteio() * opcoes.length), 1)[0];
-    };
-    for (let i = 0; i < desejadas; i++) {
-      if (!livres.length) break;
-      const p = livres.splice(Math.floor(sorteio() * livres.length), 1)[0];
-      const onde = Math.floor(sorteio() * (Math.ceil(lote.length / 2) + 1));
-      lote.splice(onde, 0, { nick: p.nick, cor: p.cor, texto: reacao(), ia: true });
+    const r = sorteio();
+    if (forca >= 2) {
+      // Enxurrada: entra gente além dos ativos, como o chat inteiro acordando.
+      const quantas = forca >= 3 ? 6 + Math.floor(r * 4) : 3 + Math.floor(r * 2);
+      const livres = personagens.filter((p) => !falaram.has(p.nick));
+      const opcoes = RAJADAS[clima] ?? [];
+      const rajada = [];
+      for (let i = 0; i < quantas && livres.length; i++) {
+        const p = livres.splice(Math.floor(sorteio() * livres.length), 1)[0];
+        const risada = !opcoes.length || (clima === 'vergonha' && sorteio() < 0.35);
+        const texto = risada ? criarRisada(sorteio) : opcoes[Math.floor(sorteio() * opcoes.length)];
+        rajada.push({ nick: p.nick, cor: p.cor, texto, ia: true, rajada: true });
+      }
+      // A enxurrada sai inteira primeiro, tudo junto; os comentários com conteúdo vêm logo depois.
+      return [...rajada, ...mensagens];
     }
+    if (r >= 0.35) return mensagens;
+    if (clima === 'engracado' && mensagens.some((m) => RISADA.test(m.texto))) return mensagens;
+    // Só entra quem não falou agora e cuja última mensagem não foi outra reação curta.
+    const livres = elenco.ativos().filter((p) => !falaram.has(p.nick) && !ehReacao(ultimasDe(p.nick).at(-1) ?? 'mensagem com conteúdo'));
+    if (!livres.length) return mensagens;
+    const p = livres[Math.floor(sorteio() * livres.length)];
+    const opcoes = ONDAS[clima] ?? [];
+    const texto = opcoes.length ? opcoes[Math.floor(sorteio() * opcoes.length)] : criarRisada(sorteio);
+    const lote = [...mensagens];
+    lote.splice(Math.floor(sorteio() * (lote.length + 1)), 0, { nick: p.nick, cor: p.cor, texto, ia: true });
     return lote;
   }
 
@@ -181,9 +200,10 @@ export function criarMotor({
     let t = tipo === 'reacao' ? 1200 + sorteio() * 2300 : 500 + sorteio() * 2000;
     const horarios = [];
     mensagens.forEach((m, i) => {
-      if (i > 0) t += 600 + pausaAleatoria(media);
+      // Na enxurrada, todo mundo manda quase junto.
+      if (i > 0) t += m.rajada ? 90 + sorteio() * 380 : 600 + pausaAleatoria(media);
       // Mensagem longa demora mais para ser digitada; risada sai rápido.
-      if (!RISADA.test(m.texto)) t += Math.min(3000, m.texto.length * 35) * (0.2 + sorteio() * 0.5);
+      if (!m.rajada && !RISADA.test(m.texto)) t += Math.min(3000, m.texto.length * 35) * (0.2 + sorteio() * 0.5);
       horarios.push(t);
     });
     // Não deixa o lote se arrastar demais: tudo sai em até ~3 ciclos.
@@ -191,8 +211,8 @@ export function criarMotor({
     const fim = horarios[horarios.length - 1];
     const escala = fim > teto ? teto / fim : 1;
     let anterior = -Infinity;
-    mensagens.forEach((mensagem, i) => {
-      const quando = Math.max(inicio + horarios[i] * escala, anterior + 500);
+    mensagens.forEach(({ rajada, ...mensagem }, i) => {
+      const quando = Math.max(inicio + horarios[i] * escala, anterior + (rajada ? 90 : 500));
       anterior = quando;
       fila.push({ mensagem, quando, tipo });
     });

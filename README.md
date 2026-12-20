@@ -33,8 +33,9 @@ O que deixa o chat com cara de chat de verdade:
   (onde você está, com quem, o que aconteceu, piadas internas) e o chat puxa isso
   de volta mais tarde. Você continua onde disse que estava até dizer que saiu.
 - **Você respondeu alguém do chat?** Essa pessoa reage à sua resposta.
-- **Ondas por tipo de momento**: engraçado (kkkk), susto ("EITA", "mds"), vitória
-  ("BOAAA") e vergonha ("F"). Em momento forte o chat acelera.
+- **Enxurrada em momento forte**: quando algo é muito engraçado, dá muito certo, dá
+  errado ou a live cai, o chat inteiro manda junto, cada pessoa a sua mensagem, em
+  poucos segundos: kkkk, "W", "GG", "EITA", "L", "F". Em momento médio a onda é menor.
 - **Silêncio longo** (1,5 min sem você falar): alguém pergunta se a live travou.
 - **O chat te conhece**: o que você escrever em "Sobre você e a live", na página de
   ajustes (apelido, cidade, amigos, piadas internas), vale para todos os personagens.
@@ -137,7 +138,7 @@ típicas, o que mais diferencia a voz de cada um) e `peso` (aparece mais). Publi
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (146 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (148 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O

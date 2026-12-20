@@ -129,6 +129,12 @@ test('montarPrompt: fala cortada é defeito da transcrição e o chat nunca recl
   assert.ok(system.includes('NUNCA reclama de não entender'));
   assert.ok(system.includes('devolva a lista de mensagens vazia'));
 });
+test('clima "queda" existe e a IA sabe que a enxurrada vem do sistema', () => {
+  assert.equal(lerResposta(JSON.stringify({ clima: 'queda', forca: 3, mensagens: [] }), A).clima, 'queda');
+  const { system } = montarPrompt({ fala: 'x', ajustes: A });
+  assert.ok(system.includes('"queda" (a live caiu, travou ou lagou'));
+  assert.ok(system.includes('não preencha a lista só com risada, F ou W'));
+});
 test('montarPrompt: silêncio longo deixa alguém estranhar, só na conversa', () => {
   assert.ok(montarPrompt({ modo: 'conversa', ajustes: A, silencio: true }).user.includes('sem falar há um bom tempo'));
   assert.ok(!montarPrompt({ modo: 'conversa', ajustes: A }).user.includes('sem falar há um bom tempo'));

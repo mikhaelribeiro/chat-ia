@@ -293,16 +293,32 @@ test('eventos de diagnóstico: pedido, resposta (com graça) e falha', async () 
 
 const onda = (clima, forca, textos = ['olha isso']) => ({ ...lote(textos), clima, forca, graca: undefined });
 
-test('susto, vitória e vergonha trazem a onda certa de reações', async () => {
-  for (const [clima, padrao] of [['susto', /eita|mds|oxi|isso|caraca|vixi|deus|slk/i], ['vitoria', /boa|ae+|brabo|isso|monstro|sim/i]]) {
+test('momento forte vira enxurrada: muita gente diferente mandando quase junto', async () => {
+  for (const [clima, padrao] of [['queda', /^(F+|f|F no chat|caiu)$/], ['vitoria', /^(W+|GG|gg|W demais|brabo|amassou|BOAAA)$/], ['susto', /eita|mds|oxi|isso|caraca|slk|deus/i], ['engracado', /^(k{4,}|K{4,}|(ks){2,})/]]) {
     const t = montar({ respostas: [onda(clima, 3)] });
     t.falar('aconteceu'); t.motor.fimDeFrase(); await t.motor.ciclo();
-    await t.rodar(45_000);
+    await t.rodar(45_000, 50);
     const extras = t.emitidas.filter((m) => m.texto !== 'olha isso');
-    assert.ok(extras.length >= 2, clima);
+    assert.ok(extras.length >= 6, `${clima}: ${extras.length}`);
     for (const m of extras) assert.match(m.texto, padrao, clima);
-    assert.equal(new Set(extras.map((m) => m.texto)).size, extras.length, 'reação repetida');
+    assert.equal(new Set(extras.map((m) => m.nick)).size, extras.length, 'cada pessoa manda a sua');
+    const duracao = extras.at(-1).em - extras[0].em;
+    assert.ok(duracao < 6000, `${clima}: enxurrada lenta (${duracao} ms)`);
+    assert.ok(t.emitidas.some((m) => m.texto === 'olha isso'));
+    assert.ok(extras.every((m) => !('rajada' in m)));
   }
+});
+
+test('enxurrada de F repete o F, e força 2 traz uma onda menor', async () => {
+  const t = montar({ respostas: [onda('queda', 3)] });
+  t.falar('a live caiu'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  await t.rodar(45_000, 50);
+  assert.ok(t.emitidas.filter((m) => m.texto === 'F').length >= 2);
+  const m = montar({ respostas: [onda('vitoria', 2)] });
+  m.falar('consegui'); m.motor.fimDeFrase(); await m.motor.ciclo();
+  await m.rodar(45_000, 50);
+  const extras = m.emitidas.filter((x) => x.texto !== 'olha isso').length;
+  assert.ok(extras >= 3 && extras <= 4, String(extras));
 });
 
 test('momento normal não ganha onda, mesmo com força', async () => {
