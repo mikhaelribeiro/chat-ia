@@ -24,7 +24,7 @@ export const CANAL_KICK_ID = 29412742;   // mikha_gano
 
 // Endereço do intermediário da imagem (Worker do Cloudflare), que destrava a miniatura
 // da Kick. Veja cloudflare/worker.js. Vazio = sem imagem (o chat segue só pela fala).
-export const PROXY_IMAGEM = '';
+export const PROXY_IMAGEM = 'https://chat-ia.kelmikhaelshumakara.workers.dev';
 
 // Devolve o texto escolhido, ou o padrão se estiver vazio; corta se for longo demais.
 export function rotulo(valor, padrao, maximo) {
