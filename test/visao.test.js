@@ -168,7 +168,9 @@ test('cena: a IA descreve a imagem, o motor guarda e manda nos pedidos seguintes
 test('prompt: com imagem pede comentário do que se vê e a descrição da cena; sem imagem usa a cena guardada', () => {
   const com = montarPrompt({ fala: 'x', ajustes: A, imagem: { tipo: 'url', url: 'u' } });
   assert.ok(com.user.includes('falam de algo que dá para VER na imagem e que ele não disse'));
-  assert.ok(com.user.includes('4 a 6 detalhes concretos'));
+  assert.ok(com.user.includes('campo "cena"'));
+  assert.ok(com.user.includes('inimigo da moda'));
+  assert.ok(com.user.includes('NÃO fique descrevendo a aparência'));
   assert.ok(com.user.includes('campo "cena"'));
   const depois = montarPrompt({ fala: 'x', ajustes: A, cena: 'na praia, segurando um coco', cenaHa: 24 });
   assert.ok(depois.user.includes('há cerca de 20 segundos, na última imagem (pode já ter mudado, não afirme que ainda está assim):\n<cena>\nna praia, segurando um coco\n</cena>'));
