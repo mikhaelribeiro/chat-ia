@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  montarPrompt, validarResposta, lerResposta, criarGerador, criarGeradorDemo, ErroDeChave, ErroDeApi, MODELO, MODELO_GEMINI, MAX_POR_MOVIMENTO,
+  montarPrompt, validarResposta, lerResposta, criarGerador, criarGeradorDemo, ErroDeChave, ErroDeApi, MODELO, MODELOS, MODELO_GEMINI, MAX_POR_MOVIMENTO,
 } from '../site/js/gerador.js';
 import { PERSONAGENS } from '../site/js/personagens.js';
 import { AJUSTES_PADRAO } from '../site/js/ajustes.js';
@@ -274,6 +274,18 @@ test('criarGerador rejeita com ErroDeChave em 401 e 403, sem a chave na mensagem
     );
   }
 });
+test('criarGerador usa o modelo escolhido (sonnet) e, por padrão, o haiku', async () => {
+  const corpos = [];
+  const buscar = async (_url, init) => { corpos.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '[]' }] }) }; };
+  await criarGerador({ chave: 'k', modelo: 'sonnet', buscar }).gerar(pedido);
+  await criarGerador({ chave: 'k', buscar }).gerar(pedido);
+  assert.equal(corpos[0].model, MODELOS.sonnet);
+  assert.equal(corpos[0].model, 'claude-sonnet-5-5');
+  assert.equal(corpos[1].model, 'claude-haiku-5-5');     // padrão
+  await criarGerador({ chave: 'k', modelo: 'inventado', buscar }).gerar(pedido);
+  assert.equal(corpos[2].model, 'claude-haiku-5-5');     // valor inválido cai no haiku
+});
+
 test('criarGeradorDemo devolve de 1 a 3 mensagens de personagens, marcadas como IA', async () => {
   const g = criarGeradorDemo();
   for (let i = 0; i < 20; i++) {

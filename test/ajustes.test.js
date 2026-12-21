@@ -9,7 +9,7 @@ test('fragmento vazio dá o padrão', () => {
 });
 test('ida e volta preserva tudo, com acento, vírgula e & nas listas', () => {
   const x = { chave: 'sk-ant-abc+/=123', velocidade: 5, zoeira: 1,
-    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false, ia: 'gemini', diag: true, movimento: 5, sobre: 'Mikhael, de Ubatuba', registroRepo: 'mikha/registros', registroChave: 'github_pat_abc' };
+    proibidas: ['palavrão', 'a,b', 'x&y=z'], assuntos: ['política', 'time rival'], chatReal: false, ia: 'gemini', diag: true, movimento: 5, sobre: 'Mikhael, de Ubatuba', registroRepo: 'mikha/registros', registroChave: 'github_pat_abc', modelo: 'sonnet' };
   assert.deepEqual(lerAjustes('#' + montarFragmento(x)), x);
 });
 test('limita velocidade e zoeira a 1..5', () => {
@@ -92,4 +92,11 @@ test('registro: repositório e chave do GitHub só vão no link quando os dois e
   assert.ok(!montarFragmento({ ...base, registroRepo: 'a/b' }).includes('gr='));
   const lido = lerAjustes('#' + montarFragmento({ ...base, registroRepo: ' a/b ', registroChave: ' github_pat_x\n' }));
   assert.deepEqual([lido.registroRepo, lido.registroChave], ['a/b', 'github_pat_x']);
+});
+
+test('modelo: sonnet vai e volta pelo link; haiku é o padrão e não aparece', () => {
+  const base = { ...AJUSTES_PADRAO, proibidas: [], assuntos: [] };
+  assert.equal(lerAjustes('#' + montarFragmento(base)).modelo, 'haiku');
+  assert.ok(!montarFragmento(base).includes('md='));
+  assert.equal(lerAjustes('#' + montarFragmento({ ...base, modelo: 'sonnet' })).modelo, 'sonnet');
 });

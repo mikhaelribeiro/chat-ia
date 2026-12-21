@@ -117,6 +117,16 @@ você "falou", o que o chat respondeu e a memória que a IA foi guardando. Serve
 revisar onde o chat ficou estranho. (Dentro do Moblin não dá para baixar arquivo; lá,
 o modo diagnóstico mostra a memória da live na tela.)
 
+## Modelo da Anthropic (Haiku ou Sonnet)
+
+Na página de ajustes dá para escolher o modelo:
+
+- **Haiku** (padrão): barato (~US$ 0,15/h), mais fraco em olhar imagem e seguir regra.
+- **Sonnet**: bem melhor na imagem e com mais graça, porém ~20x mais caro (~US$ 3/h).
+
+Para evitar ligar o Sonnet sem querer, ele só vale quando você marca a confirmação.
+Sem a confirmação, fica no Haiku. O modo diagnóstico mostra qual está ativo.
+
 ## Imagem da live (intermediário no Cloudflare)
 
 A Kick não deixa o widget baixar a miniatura da live direto. Para destravar, há um
@@ -173,7 +183,7 @@ típicas, o que mais diferencia a voz de cada um) e `peso` (aparece mais). Publi
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (156 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (158 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O

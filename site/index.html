@@ -159,7 +159,7 @@ function diagnosticar() {
   quadro.hidden = false;
   quadro.textContent = [
     `Moblin: ${noMoblin ? 'detectado' : 'NÃO detectado (navegador comum)'}`,
-    `IA: ${demo ? 'sem chave (demonstração)' : ajustes.ia}`,
+    `IA: ${demo ? 'sem chave (demonstração)' : ajustes.ia + (ajustes.ia === 'anthropic' ? ' · ' + (ajustes.modelo === 'sonnet' ? 'Sonnet' : 'Haiku') : '')}`,
     `chave: ${resumoDaChave(ajustes.chave)}`,
     `fala recebida: ${estado.falas} aviso(s)`,
     `última fala: ${estado.ultima || '(nada ainda)'}`,
@@ -176,7 +176,7 @@ function diagnosticar() {
 const registroDaLive = criarRegistro({
   token: ajustes.registroChave,
   repo: ajustes.registroRepo,
-  cabecalho: [`IA: ${ajustes.ia} · velocidade ${ajustes.velocidade} · zoeira ${ajustes.zoeira} · movimento ${ajustes.movimento}`, `Sobre: ${ajustes.sobre || '(vazio)'}`],
+  cabecalho: [`IA: ${ajustes.ia}${ajustes.ia === 'anthropic' ? ' (' + (ajustes.modelo === 'sonnet' ? 'Sonnet' : 'Haiku') + ')' : ''} · velocidade ${ajustes.velocidade} · zoeira ${ajustes.zoeira} · movimento ${ajustes.movimento}`, `Sobre: ${ajustes.sobre || '(vazio)'}`],
 });
 if (!demo) registroDaLive.iniciar();
 const registro = [];
@@ -193,7 +193,7 @@ const visao = !demo && CANAL_KICK_ID ? criarVisao({ canalId: CANAL_KICK_ID, prox
 
 const motor = criarMotor({
   visao,
-  gerador: demo ? criarGeradorDemo() : criarGerador({ chave: ajustes.chave, ia: ajustes.ia }),
+  gerador: demo ? criarGeradorDemo() : criarGerador({ chave: ajustes.chave, ia: ajustes.ia, modelo: ajustes.modelo }),
   transcricao,
   ajustes,
   aoEmitir: mostrar,

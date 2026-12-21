@@ -20,6 +20,7 @@ export const AJUSTES_PADRAO = Object.freeze({
   diag: false,
   movimento: 3,
   sobre: '',
+  modelo: 'haiku',
   registroRepo: '',
   registroChave: '',
 });
@@ -82,6 +83,7 @@ export function lerAjustes(fragmento) {
     diag: p.get('d') === '1',
     movimento: nivel(p.get('m'), AJUSTES_PADRAO.movimento),
     sobre: limparSobre(p.get('s')),
+    modelo: p.get('md') === 's' ? 'sonnet' : 'haiku',
     registroRepo: limpo(p.get('gr')),
     registroChave: limpo(p.get('g')),
   };
@@ -100,6 +102,7 @@ export function montarFragmento(ajustes) {
   p.set('r', ajustes.chatReal ? '1' : '0');
   if (ajustes.diag) p.set('d', '1');
   if (limparSobre(ajustes.sobre)) p.set('s', limparSobre(ajustes.sobre));
+  if (ajustes.modelo === 'sonnet') p.set('md', 's');
   if (limpo(ajustes.registroRepo) && limpo(ajustes.registroChave)) {
     p.set('gr', limpo(ajustes.registroRepo));
     p.set('g', limpo(ajustes.registroChave));

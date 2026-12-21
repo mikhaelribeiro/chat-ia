@@ -5,6 +5,8 @@ import { passaNoFiltro } from './filtro.js';
 import { PERSONAGENS, FRASES_DEMO } from './personagens.js';
 
 export const MODELO = 'claude-haiku-5-5';
+// Modelos da Anthropic que o usuário pode escolher nos ajustes.
+export const MODELOS = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-5' };
 const URL_API = 'https://api.anthropic.com/v1/messages';
 export const MODELO_GEMINI = 'gemini-4-hydrogen';
 const URL_GEMINI = `https://generativelanguage.googleapis.com/v1beta/models/${MODELO_GEMINI}:generateContent`;
@@ -245,7 +247,7 @@ function blocoDeImagem(imagem) {
     : { type: 'image', source: { type: 'base64', media_type: imagem.mime, data: imagem.dados } };
 }
 
-async function pedirAnthropic({ chave, buscar, sinal, system, user, imagem }) {
+async function pedirAnthropic({ chave, buscar, sinal, system, user, imagem, modelo }) {
   const resposta = await buscar(URL_API, {
     method: 'POST',
     signal: sinal,
@@ -256,7 +258,7 @@ async function pedirAnthropic({ chave, buscar, sinal, system, user, imagem }) {
       'anthropic-dangerous-direct-browser-access': 'true',
     },
     body: JSON.stringify({
-      model: MODELO,
+      model: modelo || MODELO,
       max_tokens: 1300,
       thinking: { type: 'disabled' },
       system,
@@ -316,7 +318,8 @@ async function pedirGemini({ chave, buscar, sinal, system, user, imagem }) {
   return partes.filter((p) => typeof p?.text === 'string' && !p.thought).map((p) => p.text).join('');
 }
 
-export function criarGerador({ chave, ia = 'anthropic', buscar = (...a) => fetch(...a), limiteMs = 10000 }) {
+export function criarGerador({ chave, ia = 'anthropic', modelo = 'haiku', buscar = (...a) => fetch(...a), limiteMs = 10000 }) {
+  const modeloId = MODELOS[modelo] || MODELOS.haiku;
   const pedir = ia === 'gemini' ? pedirGemini : pedirAnthropic;
 
   // Devolve { mensagens, clima, forca, resumo }.
@@ -327,7 +330,7 @@ export function criarGerador({ chave, ia = 'anthropic', buscar = (...a) => fetch
       try {
         // O limite cobre o pedido inteiro, inclusive a leitura do corpo da resposta.
         return await comLimite(
-          pedir({ chave, buscar, sinal: controle.signal, system, user, imagem }),
+          pedir({ chave, buscar, sinal: controle.signal, system, user, imagem, modelo: modeloId }),
           limiteMs,
           () => controle.abort(),
         );

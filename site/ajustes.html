@@ -63,6 +63,16 @@
       </select>
       <p id="notaIa" class="dica" style="margin:8px 0 0"></p>
 
+      <label for="modelo">Modelo da Anthropic</label>
+      <select id="modelo">
+        <option value="haiku">Haiku — barato (~US$ 0,15/h)</option>
+        <option value="sonnet">Sonnet — melhor, bem mais caro (~US$ 3/h, ~20x)</option>
+      </select>
+      <label id="confirmaBox" class="marcar" style="display:none; margin-top:8px; color:#f87171">
+        <input id="confirmaSonnet" type="checkbox"> Confirmo que quero o Sonnet, que custa cerca de 20x mais que o Haiku.
+      </label>
+      <p id="notaModelo" class="dica" style="margin:6px 0 0"></p>
+
       <label for="chave">Chave da API
         <span class="dica">Sem chave, o chat roda em modo demonstração com frases prontas. A chave e os outros ajustes ficam guardados só neste navegador; para esquecer, use o botão no fim da página.</span>
       </label>
@@ -170,6 +180,8 @@ $('diag').checked = inicial.diag;
 $('sobre').value = inicial.sobre;
 $('registroRepo').value = inicial.registroRepo;
 $('registroChave').value = inicial.registroChave;
+$('modelo').value = inicial.modelo;
+$('confirmaSonnet').checked = inicial.modelo === 'sonnet';
 history.replaceState(null, '', location.pathname);   // tira a chave da barra de endereço
 
 function ler() {
@@ -186,6 +198,8 @@ function ler() {
     sobre: $('sobre').value,
     registroRepo: $('registroRepo').value,
     registroChave: $('registroChave').value,
+    // Sonnet só vale se a pessoa confirmar; senão, segue no Haiku.
+    modelo: ($('modelo').value === 'sonnet' && $('confirmaSonnet').checked) ? 'sonnet' : 'haiku',
   };
 }
 
@@ -205,6 +219,10 @@ function atualizar() {
   $('notaRegistro').textContent = temRepo && temChaveGh
     ? (/^[\w.-]+\/[\w.-]+$/.test(ajustes.registroRepo.trim()) ? 'Registro ligado. O modo diagnóstico mostra se a gravação está funcionando.' : 'O repositório deve ser escrito como usuario/nome.')
     : temRepo || temChaveGh ? 'Para ligar o registro, preencha os dois campos.' : '';
+  const querSonnet = $('modelo').value === 'sonnet';
+  $('confirmaBox').style.display = querSonnet ? 'flex' : 'none';
+  $('notaModelo').textContent = !querSonnet ? ''
+    : ($('confirmaSonnet').checked ? 'Sonnet ligado. Deixe um limite mensal na chave da Anthropic.' : 'Marque a confirmação, senão fica no Haiku.');
   const base = new URL('index.html', location.href);
   base.hash = montarFragmento(ajustes);
   guardar(montarFragmento(ajustes));
