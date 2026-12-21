@@ -171,7 +171,7 @@ test('prompt: com imagem pede comentário do que se vê e a descrição da cena;
   assert.ok(com.user.includes('4 a 6 detalhes concretos'));
   assert.ok(com.user.includes('campo "cena"'));
   const depois = montarPrompt({ fala: 'x', ajustes: A, cena: 'na praia, segurando um coco', cenaHa: 24 });
-  assert.ok(depois.user.includes('há cerca de 20 segundos (descrição da última imagem):\n<cena>\nna praia, segurando um coco\n</cena>'));
+  assert.ok(depois.user.includes('há cerca de 20 segundos, na última imagem (pode já ter mudado, não afirme que ainda está assim):\n<cena>\nna praia, segurando um coco\n</cena>'));
   assert.ok(depois.system.includes('O chat está ASSISTINDO'));
   assert.ok(!depois.system.includes('Você NÃO vê a imagem'));
   assert.ok(!depois.user.includes('campo "cena"'));
@@ -180,7 +180,9 @@ test('prompt: com imagem pede comentário do que se vê e a descrição da cena;
 test('prompt: calado com imagem, o assunto principal é o que aparece; cena nova cobra comentário; imagem anterior serve de comparação', () => {
   const calado = montarPrompt({ modo: 'conversa', ajustes: A, imagem: { tipo: 'url', url: 'u' }, cena: 'sentado no quarto' }).user;
   assert.ok(calado.includes('o assunto principal agora é o que aparece'));
-  assert.ok(calado.includes('Na imagem anterior aparecia: "sentado no quarto"'));
+  assert.ok(calado.includes('imagem ATUAL da live'));
+  assert.ok(calado.includes('ignore cenas antigas'));
+  assert.ok(!calado.includes('Na imagem anterior aparecia'));   // nada de âncora na cena velha
   const nova = montarPrompt({ fala: 'x', ajustes: A, cena: 'na cozinha', cenaHa: 10, cenaNova: true }).user;
   assert.ok(nova.includes('A cena descrita acima é nova e o chat ainda não comentou'));
   assert.ok(!montarPrompt({ fala: 'x', ajustes: A, cena: 'na cozinha', cenaHa: 10 }).user.includes('ainda não comentou'));

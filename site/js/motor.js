@@ -55,7 +55,7 @@ const PERGUNTA_VALE_MS = 120_000;
 const REAL_ESPERA_MS = 3000;     // tempo de alguém ler a mensagem real antes de responder
 const REAL_CADA_MS = 20_000;     // no máximo uma resposta a gente real nesse intervalo
 const REAIS_MAX = 8;
-const CENA_VALE_MS = 180_000;    // por quanto tempo a descrição da última imagem ainda vale
+const CENA_VALE_MS = 75_000;     // por quanto tempo a descrição da última imagem ainda vale
 
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 // "sábado, 14h30 (tarde)", no horário do aparelho.
