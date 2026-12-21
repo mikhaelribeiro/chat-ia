@@ -293,6 +293,20 @@ test('eventos de diagnóstico: pedido, resposta (com graça) e falha', async () 
 
 const onda = (clima, forca, textos = ['olha isso']) => ({ ...lote(textos), clima, forca, graca: undefined });
 
+test('mutirão: várias pessoas diferentes mandam variações da mesma palavra, rápido', async () => {
+  const resp = { ...lote(['vai que vai']), chante: 'piscina', forca: 1, graca: undefined };
+  const t = montar({ respostas: [resp] });
+  t.falar('será que pulo?'); t.motor.fimDeFrase(); await t.motor.ciclo();
+  await t.rodar(45_000, 50);
+  const mutirao = t.emitidas.filter((m) => m.texto !== 'vai que vai');
+  assert.ok(mutirao.length >= 5, String(mutirao.length));
+  for (const m of mutirao) assert.match(m.texto.toLowerCase().replace(/[^a-z]/g, ''), /^piscina+$/);
+  assert.equal(new Set(mutirao.map((m) => m.nick)).size, mutirao.length, 'cada pessoa manda a sua');
+  assert.ok(t.emitidas.some((m) => m.texto === 'vai que vai'));          // a mensagem com conteúdo também sai
+  const dur = mutirao.at(-1).em - mutirao[0].em;
+  assert.ok(dur < 6000, `mutirão lento (${dur} ms)`);
+});
+
 test('momento forte vira enxurrada: muita gente diferente mandando quase junto', async () => {
   for (const [clima, padrao] of [['queda', /^(F+|f|F no chat|caiu)$/], ['vitoria', /^(W+|GG|gg|W demais|brabo|amassou|BOAAA)$/], ['susto', /eita|mds|oxi|isso|caraca|slk|deus/i], ['engracado', /^(k{4,}|K{4,}|(ks){2,})/]]) {
     const t = montar({ respostas: [onda(clima, 3)] });

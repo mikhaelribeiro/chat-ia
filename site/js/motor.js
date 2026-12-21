@@ -158,6 +158,30 @@ export function criarMotor({
     return elenco.ativos().map((p) => p.nick).filter((n) => (conta.get(n) ?? 0) >= FALOU_DEMAIS);
   }
 
+  // Mutirão: muita gente diferente mandando a MESMA palavra/pedido, com variações,
+  // como no chat grande (vários "pula", "piscina", "mostra"). Repetir é o ponto.
+  function variarChante(palavra, sorteio) {
+    const r = sorteio();
+    if (r < 0.28) return palavra.toUpperCase();
+    if (r < 0.5) return palavra + palavra.slice(-1).repeat(1 + Math.floor(sorteio() * 3));   // piscinaa
+    if (r < 0.62) return palavra + ' ' + 'k'.repeat(3 + Math.floor(sorteio() * 6));
+    if (r < 0.72) return palavra + '!!';
+    return palavra;
+  }
+
+  function comChante(mensagens, chante, forca) {
+    const quantas = 5 + Math.floor(sorteio() * (forca >= 2 ? 8 : 5));    // 5 a 12
+    const falaram = new Set(mensagens.map((m) => m.nick));
+    const livres = personagens.filter((p) => !falaram.has(p.nick));
+    const rajada = [];
+    for (let i = 0; i < quantas && livres.length; i++) {
+      const p = livres.splice(Math.floor(sorteio() * livres.length), 1)[0];
+      rajada.push({ nick: p.nick, cor: p.cor, texto: variarChante(chante, sorteio), ia: true, rajada: true });
+    }
+    // O mutirão vem primeiro, as mensagens com conteúdo logo depois.
+    return [...rajada, ...mensagens];
+  }
+
   // Em momento forte o chat inteiro reage junto, cada pessoa com a sua mensagem,
   // quase ao mesmo tempo: kkkk, F, W, GG, EITA. Em momento fraco, só uma ou outra pessoa.
   function comOnda(mensagens, clima, forca) {
@@ -316,8 +340,12 @@ export function criarMotor({
       fila = fila.filter((x) => x.tipo === 'reacao').slice(0, SOBRAS_MAX);
     }
     const limpas = semRepeticao(mensagens);
-    aoRegistro({ tipo: 'momento', texto: `${responderReal ? 'resposta a pessoa real' : modo} · momento ${clima} ${forca} · ${limpas.length} mensagem(ns)${mensagens.length > limpas.length ? `, ${mensagens.length - limpas.length} cortada(s) por repetição` : ''}` });
-    agendar(modo === 'reacao' ? comOnda(limpas, clima, forca) : limpas, modo, forca);
+    aoRegistro({ tipo: 'momento', texto: `${responderReal ? 'resposta a pessoa real' : modo} · momento ${clima} ${forca}${resposta?.chante ? ` · mutirão "${resposta.chante}"` : ''} · ${limpas.length} mensagem(ns)${mensagens.length > limpas.length ? `, ${mensagens.length - limpas.length} cortada(s) por repetição` : ''}` });
+    const chante = resposta?.chante ?? '';
+    let lote = limpas;
+    if (chante) lote = comChante(limpas, chante, forca);
+    else if (modo === 'reacao') lote = comOnda(limpas, clima, forca);
+    agendar(lote, modo, forca);
   }
 
   async function ciclo() {

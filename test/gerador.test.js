@@ -77,7 +77,7 @@ test('montarPrompt: leva a memória da live e só pede para atualizá-la quando 
 test('montarPrompt: ele continua onde disse que estava, e ninguém repete a própria reação', () => {
   const { system, user } = montarPrompt({ fala: 'x', ajustes: A, descansar: ['bia'] });
   assert.ok(system.includes('ele CONTINUA lá até dizer que saiu'));
-  assert.ok(system.includes('Ninguém repete a própria reação'));
+  assert.ok(system.includes('Ninguém repete a PRÓPRIA reação duas vezes seguidas'));
   assert.ok(user.includes('desta vez ficam quietos, a não ser que o streamer fale com eles): bia.'));
 });
 test('montarPrompt: leva o "sobre", a hora, as pessoas reais e as perguntas em aberto', () => {
@@ -128,6 +128,23 @@ test('montarPrompt: fala cortada é defeito da transcrição e o chat nunca recl
   const { system } = montarPrompt({ fala: 'x', ajustes: A });
   assert.ok(system.includes('NUNCA reclama de não entender'));
   assert.ok(system.includes('devolva a lista de mensagens vazia'));
+});
+test('lerResposta lê o mutirão (chante) e o derruba se tiver palavra proibida ou link', () => {
+  const ok = lerResposta(JSON.stringify({ clima: 'normal', forca: 1, chante: 'PULA  na piscina!!', mensagens: [] }), A);
+  assert.equal(ok.chante, 'PULA na piscina!!');
+  assert.equal(lerResposta(JSON.stringify({ chante: 'x'.repeat(40), mensagens: [] }), A).chante.length, 18);
+  assert.equal(lerResposta(JSON.stringify({ chante: 'entra no site.com', mensagens: [] }), A).chante, '');
+  const comProibida = lerResposta(JSON.stringify({ chante: 'bebe', mensagens: [] }), { ...A, proibidas: ['bebe'] });
+  assert.equal(comProibida.chante, '');
+  assert.equal(lerResposta(json([{ nick: P0.nick, texto: 'oi' }]), A).chante, '');
+});
+test('montarPrompt: ensina mutirão, mensagem de uma palavra e a cultura do w', () => {
+  const { system } = montarPrompt({ fala: 'x', ajustes: A });
+  assert.ok(system.includes('Mutirão'));
+  assert.ok(system.includes('campo "chante"'));
+  assert.ok(system.includes('"w" (de win)'));
+  assert.ok(system.includes('a MAIORIA das mensagens tem 1 ou 2 palavras'));
+  assert.ok(system.includes('pessoas DIFERENTES podem (e devem) mandar a mesma coisa'));
 });
 test('clima "queda" existe e a IA sabe que a enxurrada vem do sistema', () => {
   assert.equal(lerResposta(JSON.stringify({ clima: 'queda', forca: 3, mensagens: [] }), A).clima, 'queda');
