@@ -40,7 +40,7 @@
   }
   #diag[hidden] { display: none; }
   #lista {
-    flex: 1; min-height: 0; overflow: hidden;
+    flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none;
     display: flex; flex-direction: column; justify-content: flex-end;
     gap: 0.22em; margin: 0; padding: 0; list-style: none;
   }
@@ -138,8 +138,11 @@ function mostrar(mensagem) {
   nick.textContent = mensagem.nick;
   if (mensagem.ia) nick.style.color = mensagem.cor;
   li.append(nick, document.createTextNode(`: ${mensagem.texto}`));
+  // Se o usuário rolou para cima (num navegador de verdade), não puxa de volta para baixo.
+  const coladoEmbaixo = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40;
   lista.append(li);
   while (lista.children.length > MAX_NA_TELA) lista.firstElementChild.remove();
+  if (coladoEmbaixo) lista.scrollTop = lista.scrollHeight;
 }
 
 function avisar(texto) {
