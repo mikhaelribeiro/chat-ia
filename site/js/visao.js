@@ -10,7 +10,7 @@ const PAUSA_APOS_FALHA_MS = 300_000;
 const TAMANHO_MAX = 1_500_000;          // bytes
 const LIMITE_MS = 4000;
 // A Kick guarda cada tamanho em cache por um tempo; alternar o tamanho traz imagem mais nova.
-const ALTURAS = [360, 480, 720];
+const ALTURAS = [720, 480, 1080];
 
 function paraBase64(bytes) {
   let binario = '';

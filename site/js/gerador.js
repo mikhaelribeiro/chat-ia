@@ -54,7 +54,7 @@ const RESUMO_MAX = 1000;
 export function montarPrompt({
   modo = 'reacao', fala = '', contexto = '', resumo = '', historico = [], ajustes,
   ativos = PERSONAGENS, recemChegados = [], pedirResumo = false, silencio = false, descansar = [],
-  quando = '', perguntas = [], reais = [], responderReal = false, imagem = null, cena = '', cenaHa = 0,
+  quando = '', perguntas = [], reais = [], responderReal = false, imagem = null, cena = '', cenaHa = 0, cenaNova = false,
 }) {
   const assuntos = ajustes.assuntos?.length
     ? `Nunca fale sobre: ${ajustes.assuntos.join('; ')}.`
@@ -148,7 +148,9 @@ export function montarPrompt({
     ? '\nInclua também no JSON o campo "resumo": até 900 caracteres com a memória atualizada da live' + (imagem ? ' (use também o que aparece na imagem)' : '') + ', em quatro partes curtas, nesta ordem. "Agora:" onde ele está, o que está fazendo e com quem (mantenha o lugar anterior se ele não disse que saiu). "Rolou:" até 6 fatos marcantes da live em ordem, com nomes de pessoas e lugares e detalhes concretos (o que ele comeu, comprou, prometeu, errou). "Piadas:" no máximo 3 piadas internas que ainda têm graça, e sobre o quê (tire as que já foram repetidas ou que nasceram de mal-entendido ou erro de transcrição). "Chat:" o que cada pessoa do chat defendeu, perguntou ou prometeu e ainda importa. Parta da memória anterior: mantenha o que continua valendo, acrescente o que é novo e só tire o que ficou velho ou foi desmentido.'
     : '';
   const olhar = imagem
-    ? '\nVeio uma imagem da live junto. Pelo menos uma das mensagens comenta algo que dá para VER nela agora e que ele não falou (se houver algo comentável na cena filmada). Inclua também no JSON o campo "cena": até 250 caracteres descrevendo só a cena filmada, de forma objetiva (onde ele está, o que está fazendo, o que aparece em volta, o que mudou), sem citar o que está desenhado por cima do vídeo.'
+    ? `\nVeio uma imagem da live junto. Olhe com atenção antes de escrever. ${modo === 'conversa' ? 'Como ele está calado, o assunto principal agora é o que aparece: a maioria das mensagens fala da imagem' : 'Uma ou duas mensagens deste lote falam de algo que dá para VER na imagem e que ele não disse'}, citando um detalhe concreto (um objeto, a roupa, o lugar, o que ele está fazendo, algo ao fundo, a luz, a bagunça), do jeito que espectador faz: zoando, elogiando, perguntando o que é aquilo.${cena ? ` Na imagem anterior aparecia: "${cena}". Se mudou, comente a mudança; se está igual, pegue um detalhe que ainda não foi comentado no histórico.` : ''} Inclua também no JSON o campo "cena": até 400 caracteres descrevendo só a cena filmada, de forma objetiva e com 4 a 6 detalhes concretos (onde ele está, o que está fazendo, o que veste ou segura, o que aparece em volta e ao fundo), sem citar o que está desenhado por cima do vídeo.`
+    : cenaNova
+    ? '\nA cena descrita acima é nova e o chat ainda não comentou: uma ou duas mensagens deste lote falam de um detalhe concreto dela, como quem acabou de reparar.'
     : '';
   const user = `${quem}${gente}${sobre}${hora}${visto}${memoria}\n\nÚltimas mensagens do chat:\n<chat>\n${recentes}\n</chat>\n\n${pedido}${guardar}${olhar}`;
   return { system, user };
@@ -175,7 +177,7 @@ function extrairDados(texto) {
       ? Array.from(objeto.resumo.replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, RESUMO_MAX).join('')
       : '';
     const cena = typeof objeto.cena === 'string'
-      ? Array.from(objeto.cena.replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, 300).join('')
+      ? Array.from(objeto.cena.replace(/[<>"]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, 450).join('')
       : '';
     return { itens: objeto.mensagens, clima, forca: clima === 'normal' ? 0 : forca, resumo, cena };
   }

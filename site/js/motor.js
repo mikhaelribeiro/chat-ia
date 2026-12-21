@@ -116,6 +116,7 @@ export function criarMotor({
   let estranhouSilencio = false;
   let cena = '';                   // o que a IA viu na última imagem da live
   let cenaEm = -Infinity;
+  let cenaNova = false;            // a cena mudou e o chat ainda não teve um pedido para comentar
   let perguntas = [];              // { nick, texto, em, vistas }
   const reais = [];                // nicks de gente real, os mais recentes no fim
   let realEm = null;               // quando chegou a mensagem real ainda sem resposta
@@ -250,6 +251,7 @@ export function criarMotor({
       resposta = await gerador.gerar({
         imagem,
         cena: agora() - cenaEm < CENA_VALE_MS ? cena : '',
+        cenaNova: cenaNova && agora() - cenaEm < CENA_VALE_MS,
         cenaHa: (agora() - cenaEm) / 1000,
         aoImagemRecusada: (motivo) => visao?.recusada(motivo),
         modo,
@@ -288,8 +290,13 @@ export function criarMotor({
     const clima = resposta?.clima ?? (forca > 0 ? 'engracado' : 'normal');
     // Momento forte merece entrar na memória já no próximo pedido.
     if (forca >= 2) resumoPedidoEm = -Infinity;
+    // O pedido que acabou de voltar já teve a chance de comentar a cena que estava pendente.
+    cenaNova = false;
     if (resposta?.cena) {
-      if (resposta.cena !== cena) aoRegistro({ tipo: 'cena', texto: resposta.cena });
+      if (resposta.cena !== cena) {
+        aoRegistro({ tipo: 'cena', texto: resposta.cena });
+        cenaNova = true;
+      }
       cena = resposta.cena;
       cenaEm = agora();
     }

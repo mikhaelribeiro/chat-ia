@@ -25,7 +25,7 @@ test('visão: baixa a miniatura da Kick e devolve em base64, no máximo uma por 
   const t = montar();
   const imagem = await t.visao.obter();
   assert.deepEqual(imagem, { tipo: 'base64', mime: 'image/jpeg', dados: btoa(String.fromCharCode(255, 216, 255, 1, 2, 3)) });
-  assert.equal(t.urls[0], 'https://web.kick.com/api/v1/channels/123/thumbnail.jpeg?height=360');
+  assert.equal(t.urls[0], 'https://web.kick.com/api/v1/channels/123/thumbnail.jpeg?height=720');
   assert.equal(await t.visao.obter(), null);
   t.avancar(IMAGEM_CADA_MS);
   await t.visao.obter();
@@ -41,7 +41,7 @@ test('visão: live fora do ar não devolve imagem e avisa no estado', async () =
 
 test('visão: se o navegador bloquear, passa a mandar só o endereço (ou nada, se a IA não aceitar)', async () => {
   const t = montar({ resposta: () => { throw new TypeError('Failed to fetch'); } });
-  assert.deepEqual(await t.visao.obter(), { tipo: 'url', url: 'https://web.kick.com/api/v1/channels/123/thumbnail.jpeg?height=360' });
+  assert.deepEqual(await t.visao.obter(), { tipo: 'url', url: 'https://web.kick.com/api/v1/channels/123/thumbnail.jpeg?height=720' });
   t.avancar(IMAGEM_CADA_MS);
   assert.equal((await t.visao.obter()).tipo, 'url');
   assert.equal(t.urls.length, 1);                           // não tenta baixar de novo
@@ -149,6 +149,8 @@ test('cena: a IA descreve a imagem, o motor guarda e manda nos pedidos seguintes
   comImagem = false; relogio += 20_000;
   await falar('dois');
   assert.equal(pedidos[1].cena, 'na praia, segurando um coco');
+  assert.equal(pedidos[0].cenaNova, false);
+  assert.equal(pedidos[1].cenaNova, true);                   // cena nova: o pedido seguinte tem que comentar
   assert.equal(Math.round(pedidos[1].cenaHa), 20);
   assert.equal(motor.cena(), 'na praia, segurando um coco');
   relogio += 200_000;
@@ -158,11 +160,21 @@ test('cena: a IA descreve a imagem, o motor guarda e manda nos pedidos seguintes
 
 test('prompt: com imagem pede comentário do que se vê e a descrição da cena; sem imagem usa a cena guardada', () => {
   const com = montarPrompt({ fala: 'x', ajustes: A, imagem: { tipo: 'url', url: 'u' } });
-  assert.ok(com.user.includes('comenta algo que dá para VER nela agora'));
+  assert.ok(com.user.includes('falam de algo que dá para VER na imagem e que ele não disse'));
+  assert.ok(com.user.includes('4 a 6 detalhes concretos'));
   assert.ok(com.user.includes('campo "cena"'));
   const depois = montarPrompt({ fala: 'x', ajustes: A, cena: 'na praia, segurando um coco', cenaHa: 24 });
   assert.ok(depois.user.includes('há cerca de 20 segundos (descrição da última imagem):\n<cena>\nna praia, segurando um coco\n</cena>'));
   assert.ok(depois.system.includes('O chat está ASSISTINDO'));
   assert.ok(!depois.system.includes('Você NÃO vê a imagem'));
   assert.ok(!depois.user.includes('campo "cena"'));
+});
+
+test('prompt: calado com imagem, o assunto principal é o que aparece; cena nova cobra comentário; imagem anterior serve de comparação', () => {
+  const calado = montarPrompt({ modo: 'conversa', ajustes: A, imagem: { tipo: 'url', url: 'u' }, cena: 'sentado no quarto' }).user;
+  assert.ok(calado.includes('o assunto principal agora é o que aparece'));
+  assert.ok(calado.includes('Na imagem anterior aparecia: "sentado no quarto"'));
+  const nova = montarPrompt({ fala: 'x', ajustes: A, cena: 'na cozinha', cenaHa: 10, cenaNova: true }).user;
+  assert.ok(nova.includes('A cena descrita acima é nova e o chat ainda não comentou'));
+  assert.ok(!montarPrompt({ fala: 'x', ajustes: A, cena: 'na cozinha', cenaHa: 10 }).user.includes('ainda não comentou'));
 });
