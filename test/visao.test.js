@@ -33,6 +33,13 @@ test('visão: baixa a miniatura da Kick e devolve em base64, no máximo uma por 
   assert.match(t.visao.estado(), /^enviada às/);
 });
 
+test('visão: com proxy, baixa pelo endereço do Worker em vez de ir direto na Kick', async () => {
+  const t = montar({ extra: { proxy: 'https://chat-ia.mika.workers.dev/' } });
+  await t.visao.obter();
+  assert.equal(t.urls[0], 'https://chat-ia.mika.workers.dev/?canal=123&altura=720');
+  assert.match(t.visao.estado(), /^enviada às/);
+});
+
 test('visão: live fora do ar não devolve imagem e avisa no estado', async () => {
   const t = montar({ resposta: () => ({ ok: false, status: 404 }) });
   assert.equal(await t.visao.obter(), null);

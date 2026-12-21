@@ -117,6 +117,20 @@ você "falou", o que o chat respondeu e a memória que a IA foi guardando. Serve
 revisar onde o chat ficou estranho. (Dentro do Moblin não dá para baixar arquivo; lá,
 o modo diagnóstico mostra a memória da live na tela.)
 
+## Imagem da live (intermediário no Cloudflare)
+
+A Kick não deixa o widget baixar a miniatura da live direto. Para destravar, há um
+intermediário gratuito que você mesmo hospeda, em `cloudflare/worker.js`:
+
+1. Crie uma conta grátis em https://dash.cloudflare.com
+2. Workers & Pages → Create → Create Worker → dê um nome (ex.: `chat-ia`) → Deploy.
+3. "Edit code", apague tudo, cole o conteúdo de `cloudflare/worker.js` e faça Deploy.
+4. Copie o endereço gerado (ex.: `https://chat-ia.SEUNOME.workers.dev`) e ponha em
+   `PROXY_IMAGEM`, no `site/js/config.js`.
+
+Com `PROXY_IMAGEM` vazio, o chat roda só pela fala. O Worker serve apenas a miniatura
+de um canal da Kick, não é um proxy aberto, e não finge ser o site da Kick.
+
 ## Registro da live (opcional)
 
 O widget pode gravar, num repositório **privado** do seu GitHub, um arquivo por live
@@ -159,7 +173,7 @@ típicas, o que mais diferencia a voz de cada um) e `peso` (aparece mais). Publi
 
 ## O que foi e o que não foi testado
 
-- Testado: toda a lógica (155 testes automáticos, `npm test`, precisa de Node 22+)
+- Testado: toda a lógica (156 testes automáticos, `npm test`, precisa de Node 22+)
   e as duas páginas num navegador, simulando os avisos do Moblin e as respostas
   da IA (`node verificacao/navegador.mjs`, precisa de Playwright).
 - **Não testado:** dentro do Moblin num iPhone, e com a API de verdade. O

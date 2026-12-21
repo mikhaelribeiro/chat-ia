@@ -18,7 +18,7 @@ function paraBase64(bytes) {
   return btoa(binario);
 }
 
-export function criarVisao({ canalId, aceitaEndereco = true, buscar = (...a) => fetch(...a), agora = () => Date.now() }) {
+export function criarVisao({ canalId, proxy = '', aceitaEndereco = true, buscar = (...a) => fetch(...a), agora = () => Date.now() }) {
   let proxima = -Infinity;
   let vez = 0;
   let baixaAqui = true;
@@ -29,7 +29,10 @@ export function criarVisao({ canalId, aceitaEndereco = true, buscar = (...a) => 
   async function obter() {
     if (!canalId || agora() < proxima) return null;
     proxima = agora() + IMAGEM_CADA_MS;
-    const url = `https://web.kick.com/api/v1/channels/${canalId}/thumbnail.jpeg?height=${ALTURAS[vez++ % ALTURAS.length]}`;
+    const altura = ALTURAS[vez++ % ALTURAS.length];
+    const url = proxy
+      ? `${proxy.replace(/\/+$/, '')}/?canal=${canalId}&altura=${altura}`
+      : `https://web.kick.com/api/v1/channels/${canalId}/thumbnail.jpeg?height=${altura}`;
     if (baixaAqui) {
       const controle = new AbortController();
       const id = setTimeout(() => controle.abort(), LIMITE_MS);
